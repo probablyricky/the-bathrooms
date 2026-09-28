@@ -54,6 +54,20 @@ export const BLADDER = {
   bonusSeconds: 20,
 };
 
+export const GUT = {
+  /** Pressure added per fart (0..1 scale; 1 = you pooped your pants). */
+  fartPressure: 0.3,
+  /** Farting again while still boosted costs this much more pressure. */
+  chainPenalty: 1.5,
+  /** Pressure that settles back down per second while not boosting. */
+  recoveryPerSecond: 0.035,
+  boostSeconds: 1.5,
+  boostSpeedMultiplier: 1.6,
+  cooldownSeconds: 0.35,
+  /** Farts are loud: creatures hear them from further than sprinting. */
+  hearingMultiplier: 1.5,
+};
+
 export interface CreatureSpawn {
   type: CreatureTypeId;
   count: number;

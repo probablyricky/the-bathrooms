@@ -8,7 +8,7 @@ import { buildPlayerModel, type HumanoidRig } from './models';
 export interface PlayerFrame {
   moving: boolean;
   sprinting: boolean;
-  /** 0 = silent, 1 = walking, 2 = sprinting. Creatures use this for hearing. */
+  /** 0 = silent, 1 = walking, 2 = sprinting, 3 = farting. Creatures use this for hearing. */
   noise: number;
   /** True on the frame a foot hits the ground. */
   footstep: boolean;
@@ -44,7 +44,7 @@ export class Player {
     this.rig.root.rotation.y = yaw;
   }
 
-  update(dt: number, input: Input, cameraYaw: number, grid: Grid, urgency: number): PlayerFrame {
+  update(dt: number, input: Input, cameraYaw: number, grid: Grid, urgency: number, speedMultiplier = 1): PlayerFrame {
     this.time += dt;
     const forward = input.axis('forward');
     const strafe = input.axis('strafe');
@@ -68,6 +68,7 @@ export class Player {
 
     let speed = sprinting ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
     speed *= 1 - PLAYER.urgencySlowdown * smoothstep(0.75, 1, urgency);
+    speed *= speedMultiplier;
     const k = damp(PLAYER.accel, dt);
     this.velocity.x += (wx * speed * (moving ? 1 : 0) - this.velocity.x) * k;
     this.velocity.z += (wz * speed * (moving ? 1 : 0) - this.velocity.z) * k;

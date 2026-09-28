@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GUT } from '../config';
 import { damp, turnToward, yawFromDir } from '../utils/math';
 import type { Rng } from '../utils/rng';
 import type { Grid } from '../world/Grid';
@@ -66,7 +67,14 @@ export class Creature {
 
     const sees = this.canSee(ctx);
     const dist = this.distanceTo(player);
-    const hearRange = ctx.playerNoise >= 2 ? this.def.hearingRange : ctx.playerNoise === 1 ? this.def.hearingRange / 3 : 0;
+    const hearRange =
+      ctx.playerNoise >= 3
+        ? this.def.hearingRange * GUT.hearingMultiplier
+        : ctx.playerNoise === 2
+          ? this.def.hearingRange
+          : ctx.playerNoise === 1
+            ? this.def.hearingRange / 3
+            : 0;
     const hears = dist < hearRange;
 
     if (sees) {

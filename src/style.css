@@ -89,6 +89,24 @@ body {
   background: #e8e8e0;
 }
 
+.meter.gut {
+  height: 10px;
+  border-width: 2px;
+}
+
+.meter.gut .fill {
+  background: #8a9a2a;
+}
+
+.meter.gut.boosting .fill {
+  background: #b8d040;
+}
+
+.key-hint {
+  opacity: 0.6;
+  margin-left: 6px;
+}
+
 .meter.critical {
   animation: pulse 0.35s steps(2) infinite;
 }

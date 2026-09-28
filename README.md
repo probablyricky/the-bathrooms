@@ -22,6 +22,7 @@ npm run build    # static build in dist/, host anywhere
 | WASD / arrow up/down | move (A/D strafe) |
 | Mouse (click to lock) / arrow left/right | look / turn |
 | Shift | sprint (fills the bladder faster) |
+| F | fart boost: short burst of speed, but builds gut pressure. Chain them and you poop your pants. Farts are loud. |
 | P / Esc | pause |
 
 ## Layout
@@ -34,6 +35,7 @@ src/
   entities/            Player, Creature AI, creatureTypes registry, low-poly models
   render/              PS1Renderer post pass, psxMaterial shader patch, textures
   systems/Bladder.ts   the timer
+  systems/Gut.ts       fart boost + gut pressure
   audio/AudioSystem.ts procedural WebAudio
   ui/HUD.ts            HUD + overlays
 ```

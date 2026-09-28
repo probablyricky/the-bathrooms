@@ -1,6 +1,9 @@
 export interface HudFrame {
   bladder: number;
   stamina: number;
+  /** 0..1 fart pressure; 1 = pooped. */
+  gut: number;
+  boosting: boolean;
   elapsed: number;
 }
 
@@ -23,6 +26,7 @@ export class HUD {
   private bladderFill: HTMLElement;
   private bladderPct: HTMLElement;
   private staminaFill: HTMLElement;
+  private gutFill: HTMLElement;
   private levelLabel: HTMLElement;
   private timer: HTMLElement;
   private toast: HTMLElement;
@@ -39,6 +43,8 @@ export class HUD {
       <div class="hud-meters">
         <div class="meter-label">BLADDER <span class="bladder-pct"></span></div>
         <div class="meter bladder"><div class="fill"></div></div>
+        <div class="meter-label small">GUT PRESSURE <span class="key-hint">[F] FART BOOST</span></div>
+        <div class="meter gut"><div class="fill"></div></div>
         <div class="meter-label small">STAMINA</div>
         <div class="meter stamina"><div class="fill"></div></div>
       </div>
@@ -47,6 +53,7 @@ export class HUD {
     this.bladderFill = q(this.hud, '.bladder .fill');
     this.bladderPct = q(this.hud, '.bladder-pct');
     this.staminaFill = q(this.hud, '.stamina .fill');
+    this.gutFill = q(this.hud, '.gut .fill');
     this.levelLabel = q(this.hud, '.hud-level');
     this.timer = q(this.hud, '.hud-timer');
     this.toast = q(this.hud, '.hud-toast');
@@ -81,6 +88,9 @@ export class HUD {
     this.bladderFill.parentElement?.classList.toggle('critical', f.bladder > 0.85);
     this.bladderPct.textContent = `${pct}%`;
     this.staminaFill.style.width = `${Math.round(f.stamina * 100)}%`;
+    this.gutFill.style.width = `${Math.round(f.gut * 100)}%`;
+    this.gutFill.parentElement?.classList.toggle('critical', f.gut > 0.7);
+    this.gutFill.parentElement?.classList.toggle('boosting', f.boosting);
     this.timer.textContent = formatTime(f.elapsed);
 
     if (this.toastTimer > 0) {

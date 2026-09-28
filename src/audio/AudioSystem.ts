@@ -111,6 +111,46 @@ export class AudioSystem {
     src.stop(t + 3);
   }
 
+  /** Buzzy sawtooth with a flappy LFO, plus a breath of noise. `size` scales length and volume. */
+  fart(size = 1): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const dur = 0.3 + 0.35 * size + Math.random() * 0.15;
+    const base = 65 + Math.random() * 45;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(base * 1.35, t);
+    o.frequency.exponentialRampToValueAtTime(base * 0.6, t + dur);
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 16 + Math.random() * 16;
+    const lfoDepth = ctx.createGain();
+    lfoDepth.gain.value = base * 0.4;
+    lfo.connect(lfoDepth).connect(o.frequency);
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 650;
+    f.Q.value = 5;
+    const peak = Math.min(0.55, 0.32 * size);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.03);
+    g.gain.setValueAtTime(peak, t + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(f).connect(g).connect(this.master);
+    o.start(t);
+    lfo.start(t);
+    o.stop(t + dur + 0.05);
+    lfo.stop(t + dur + 0.05);
+    this.noiseBurst({ freq: 240, q: 0.9, gain: 0.1 * size, duration: dur * 0.8 });
+  }
+
+  /** Pooped your pants. */
+  squelch(): void {
+    this.fart(2.2);
+    this.noiseBurst({ freq: 180, q: 2.5, gain: 0.3, duration: 1.4, sweepTo: 90 });
+  }
+
   /** The accident. */
   trickle(): void {
     this.noiseBurst({ freq: 2600, q: 3, gain: 0.25, duration: 2.2, sweepTo: 1400 });

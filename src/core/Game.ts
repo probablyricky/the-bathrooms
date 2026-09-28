@@ -3,10 +3,12 @@ import { AudioSystem } from '../audio/AudioSystem';
 import { BLADDER, CAMERA, PLAYER, RENDER, getLevelDef } from '../config';
 import { Creature, type CreatureContext } from '../entities/Creature';
 import { CREATURE_TYPES } from '../entities/creatureTypes';
+import { FartClouds } from '../entities/FartClouds';
 import { Player } from '../entities/Player';
 import { PS1Renderer } from '../render/PS1Renderer';
 import { createTextures, type TextureLibrary } from '../render/textures';
 import { Bladder } from '../systems/Bladder';
+import { Gut } from '../systems/Gut';
 import { HUD, formatTime } from '../ui/HUD';
 import { clamp, damp } from '../utils/math';
 import { Rng, hashSeed } from '../utils/rng';
@@ -15,13 +17,14 @@ import { Input } from './Input';
 import { OverShoulderCamera } from './OverShoulderCamera';
 
 type GameState = 'title' | 'playing' | 'paused' | 'dying' | 'winning' | 'won' | 'lost';
-type LossReason = 'accident' | 'caught';
+type LossReason = 'accident' | 'caught' | 'pooped';
 
 const WIN_DISTANCE = 1.2;
 const TRANSITION_SECONDS = 1.8;
 const FADE_ACCIDENT = new THREE.Color(0.85, 0.72, 0.12);
 const FADE_CAUGHT = new THREE.Color(0, 0, 0);
 const FADE_WIN = new THREE.Color(1, 1, 1);
+const FADE_POOPED = new THREE.Color(0.36, 0.22, 0.07);
 
 const TITLE_BODY = `
   <p>You no-clipped out of reality into the endless yellow halls.<br/>
@@ -32,6 +35,7 @@ const TITLE_BODY = `
     <tr><td>WASD / ↑↓</td><td>move</td></tr>
     <tr><td>MOUSE / ←→</td><td>look / turn</td></tr>
     <tr><td>SHIFT</td><td>sprint (jostles the bladder)</td></tr>
+    <tr><td>F</td><td>fart boost (don't overdo it)</td></tr>
     <tr><td>P / ESC</td><td>pause</td></tr>
   </table>`;
 
@@ -46,6 +50,8 @@ export class Game {
   private textures: TextureLibrary;
   private player = new Player();
   private bladder = new Bladder();
+  private gut = new Gut();
+  private farts = new FartClouds();
   private level: Level | null = null;
   private creatures: Creature[] = [];
   private rng = new Rng(1);
@@ -64,7 +70,7 @@ export class Game {
   private fade = 0;
   private fadeColor = new THREE.Color();
   private hadLock = false;
-  private warned = { urgent: false, critical: false };
+  private warned = { urgent: false, critical: false, gut: false };
 
   private playerField: Int32Array = new Int32Array(0);
   private playerCellKey = -1;
@@ -83,6 +89,7 @@ export class Game {
     this.scene.add(new THREE.AmbientLight(0xfff0c8, 1.1));
     this.scene.add(new THREE.HemisphereLight(0xfff4d0, 0x5a4a28, 1.6));
     this.scene.add(this.player.object);
+    this.scene.add(this.farts.group);
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -177,12 +184,14 @@ export class Game {
 
     const walkSeconds = level.optimalPathLength / PLAYER.walkSpeed;
     this.bladder.reset(walkSeconds * def.bladderSlack + BLADDER.bonusSeconds);
+    this.gut.reset();
+    this.farts.clear();
     this.elapsed = 0;
     this.fear = 0;
     this.fade = 0;
     this.killer = null;
     this.playerCellKey = -1;
-    this.warned = { urgent: false, critical: false };
+    this.warned = { urgent: false, critical: false, gut: false };
     this.hud.setLevel(index, def.name);
   }
 
@@ -247,9 +256,16 @@ export class Game {
     this.rig.look(look.dx, look.dy);
     this.rig.yaw -= this.input.turn * CAMERA.keyTurnSpeed * dt;
 
-    const move = this.player.update(dt, this.input, this.rig.yaw, grid, this.bladder.level);
+    const farted = this.input.wasPressed('KeyF') && this.gut.tryFart();
+    this.gut.update(dt);
+    const move = this.player.update(dt, this.input, this.rig.yaw, grid, this.bladder.level, this.gut.speedMultiplier);
     this.bladder.update(dt, move.sprinting);
     if (move.footstep) this.audio.footstep(move.sprinting);
+    if (farted) {
+      this.farts.emit(this.player.position, this.player.object.rotation.y, this.gut.blown ? 14 : 6);
+      if (!this.gut.blown) this.audio.fart(this.gut.pressure > 0.6 ? 1.4 : 1);
+    }
+    this.farts.update(dt);
 
     const pos = this.player.position;
     const cell = grid.cellOf(pos.x, pos.z);
@@ -265,7 +281,7 @@ export class Game {
       grid,
       rng: this.rng,
       playerPosition: pos,
-      playerNoise: move.noise,
+      playerNoise: farted ? 3 : move.noise,
       playerField: this.playerField,
     };
     let fear = 0;
@@ -277,7 +293,7 @@ export class Game {
     }
     this.fear += (fear - this.fear) * damp(3, dt);
 
-    const camDist = this.rig.update(dt, pos, grid, move.sprinting, this.fear);
+    const camDist = this.rig.update(dt, pos, grid, move.sprinting || this.gut.boosting, this.fear);
     this.player.setVisible(camDist > 0.45);
 
     if (!this.warned.urgent && this.bladder.level > 0.75) {
@@ -287,6 +303,12 @@ export class Game {
     if (!this.warned.critical && this.bladder.level > 0.92) {
       this.warned.critical = true;
       this.hud.showToast('OH NO OH NO OH NO', 3);
+    }
+    if (!this.warned.gut && this.gut.pressure > 0.65) {
+      this.warned.gut = true;
+      this.hud.showToast('That one felt... risky.', 3);
+    } else if (this.warned.gut && this.gut.pressure < 0.4) {
+      this.warned.gut = false;
     }
 
     const cam = this.rig.camera.position;
@@ -298,10 +320,11 @@ export class Game {
     const toiletVolume = pathCells < 0 ? 0 : 0.12 + 0.88 * clamp(1 - pathCells / 12, 0, 1);
     this.audio.update({ dt, fear: this.fear, toiletPan: pan, toiletVolume });
 
-    this.hud.update(dt, { bladder: this.bladder.level, stamina: this.player.stamina, elapsed: this.elapsed });
+    this.hudFrame(dt);
 
     if (this.state !== 'playing') return;
-    if (this.bladder.full) this.lose('accident', null);
+    if (this.gut.blown) this.lose('pooped', null);
+    else if (this.bladder.full) this.lose('accident', null);
     else if (Math.hypot(pos.x - level.toiletPosition.x, pos.z - level.toiletPosition.z) < WIN_DISTANCE) this.win();
   }
 
@@ -315,10 +338,11 @@ export class Game {
     }
     this.rig.update(dt, pos, level.grid, false, this.state === 'dying' ? 1 : 0);
     const delay = this.lossReason === 'caught' && this.state === 'dying' ? 0.5 : 0;
-    const maxFade = this.state === 'dying' && this.lossReason === 'accident' ? 0.7 : 1;
+    const maxFade = this.state === 'dying' && this.lossReason !== 'caught' ? 0.7 : 1;
     this.fade = clamp((this.transition - delay) / (TRANSITION_SECONDS - delay), 0, 1) * maxFade;
     this.fear += ((this.state === 'dying' ? 1 : 0) - this.fear) * damp(3, dt);
-    this.hud.update(dt, { bladder: this.bladder.level, stamina: this.player.stamina, elapsed: this.elapsed });
+    this.farts.update(dt);
+    this.hudFrame(dt);
 
     if (this.transition < TRANSITION_SECONDS) return;
     this.input.releaseLock();
@@ -334,16 +358,35 @@ export class Game {
       });
     } else {
       this.state = 'lost';
-      const caught = this.lossReason === 'caught';
-      this.hud.showOverlay({
-        title: caught ? 'SOMETHING FOUND YOU.' : 'YOU HAD AN ACCIDENT.',
-        body: caught
-          ? `<p>The ${this.killer?.def.name ?? 'thing'} got you. On the bright side, you no longer need the bathroom.</p>`
-          : '<p>The carpet was already damp. Nobody will notice. Probably.</p>',
-        hint: 'CLICK TO TRY AGAIN',
-        variant: 'lose',
-      });
+      this.hud.showOverlay({ ...this.lossText(), hint: 'CLICK TO TRY AGAIN', variant: 'lose' });
     }
+  }
+
+  private lossText(): { title: string; body: string } {
+    switch (this.lossReason) {
+      case 'caught':
+        return {
+          title: 'SOMETHING FOUND YOU.',
+          body: `<p>The ${this.killer?.def.name ?? 'thing'} got you. On the bright side, you no longer need the bathroom.</p>`,
+        };
+      case 'pooped':
+        return {
+          title: 'YOU POOPED YOUR PANTS.',
+          body: '<p>You flew too close to the sun on wings of gas.</p><p>The carpet absorbs it. The carpet absorbs everything.</p>',
+        };
+      case 'accident':
+        return { title: 'YOU HAD AN ACCIDENT.', body: '<p>The carpet was already damp. Nobody will notice. Probably.</p>' };
+    }
+  }
+
+  private hudFrame(dt: number): void {
+    this.hud.update(dt, {
+      bladder: this.bladder.level,
+      stamina: this.player.stamina,
+      gut: this.gut.pressure,
+      boosting: this.gut.boosting,
+      elapsed: this.elapsed,
+    });
   }
 
   private win(): void {
@@ -359,8 +402,9 @@ export class Game {
     this.transition = 0;
     this.lossReason = reason;
     this.killer = killer;
-    this.fadeColor.copy(reason === 'caught' ? FADE_CAUGHT : FADE_ACCIDENT);
+    this.fadeColor.copy(reason === 'caught' ? FADE_CAUGHT : reason === 'pooped' ? FADE_POOPED : FADE_ACCIDENT);
     if (reason === 'caught') this.audio.sting();
+    else if (reason === 'pooped') this.audio.squelch();
     else this.audio.trickle();
   }
 }
