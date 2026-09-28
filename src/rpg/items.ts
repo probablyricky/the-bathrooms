@@ -43,7 +43,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   energy_drink: {
     id: 'energy_drink',
     name: 'Energy Drink',
-    description: 'Full stamina and 6s of free sprinting. Bladder +6%.',
+    description: 'Full stamina and 6s of free sprinting. Goes straight to your bladder (+6%).',
     key: 'Digit1',
     keyLabel: '1',
     weight: 3,
@@ -62,7 +62,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   antacid: {
     id: 'antacid',
     name: 'Antacid',
-    description: 'Gut pressure -45%.',
+    description: 'Settles your angry guts: shart risk -45%.',
     key: 'Digit2',
     keyLabel: '2',
     weight: 3,
@@ -77,7 +77,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   almond_water: {
     id: 'almond_water',
     name: 'Almond Water',
-    description: 'Calms your bladder: -15%.',
+    description: 'Somehow makes you need to piss less: -15%.',
     key: 'Digit3',
     keyLabel: '3',
     weight: 2,
@@ -94,7 +94,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   diaper: {
     id: 'diaper',
     name: 'Adult Diaper',
-    description: 'Passive: saves you from one accident of either kind.',
+    description: 'Auto: catches one full piss or shit so you survive.',
     key: null,
     keyLabel: 'AUTO',
     weight: 1,

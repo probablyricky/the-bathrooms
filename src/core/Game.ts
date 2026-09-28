@@ -33,15 +33,15 @@ const FADE_WIN = new THREE.Color(1, 1, 1);
 const FADE_POOPED = new THREE.Color(0.36, 0.22, 0.07);
 
 const TITLE_BODY = `
-  <p>You no-clipped out of reality into the endless yellow halls.<br/>
-  Worse: you <em>really</em>, <em>really</em> need to go.</p>
-  <p>Find the toilet before your bladder gives out. Follow the <b>WC</b> arrows
-  and the drip of running water. Don't let <i>them</i> catch you.</p>
+  <p>You no-clipped out of reality into the endless piss-yellow halls.<br/>
+  Worse: you have to take the <em>biggest</em> leak of your life, and your ass is rumbling.</p>
+  <p>Find the shitter before you piss yourself. Follow the <b>WC</b> arrows
+  and the drip of running water. Don't let <i>them</i> catch you with your pants down.</p>
   <table class="controls">
     <tr><td>WASD / ↑↓</td><td>move</td></tr>
     <tr><td>MOUSE / ←→</td><td>look / turn</td></tr>
-    <tr><td>SHIFT</td><td>sprint (jostles the bladder)</td></tr>
-    <tr><td>F</td><td>fart boost (don't overdo it)</td></tr>
+    <tr><td>SHIFT</td><td>sprint (sloshes the piss around)</td></tr>
+    <tr><td>F</td><td>fart boost (push too hard and you'll shart)</td></tr>
     <tr><td>1 / 2 / 3</td><td>use item</td></tr>
     <tr><td>P / ESC</td><td>pause</td></tr>
   </table>`;
@@ -178,7 +178,7 @@ export class Game {
     this.state = 'playing';
     this.hud.hideOverlay();
     this.hud.setHudVisible(true);
-    this.hud.showToast('You REALLY need to go. Find the toilet.', 4);
+    this.hud.showToast('You gotta piss SO bad. Find the damn toilet.', 4);
     this.input.requestLock();
   }
 
@@ -231,7 +231,7 @@ export class Game {
   private pause(): void {
     if (this.state !== 'playing') return;
     this.state = 'paused';
-    this.hud.showOverlay({ title: 'PAUSED', body: '<p>Your bladder is patient. For now.</p>', hint: 'CLICK TO RESUME', variant: 'pause' });
+    this.hud.showOverlay({ title: 'PAUSED', body: '<p>Clench. Your bladder is not paused.</p>', hint: 'CLICK TO RESUME', variant: 'pause' });
   }
 
   private resume(): void {
@@ -336,15 +336,15 @@ export class Game {
 
     if (!this.warned.urgent && this.bladder.level > 0.75) {
       this.warned.urgent = true;
-      this.hud.showToast("It's getting urgent...", 3);
+      this.hud.showToast("It's starting to leak a little...", 3);
     }
     if (!this.warned.critical && this.bladder.level > 0.92) {
       this.warned.critical = true;
-      this.hud.showToast('OH NO OH NO OH NO', 3);
+      this.hud.showToast('OH SHIT OH SHIT OH SHIT', 3);
     }
     if (!this.warned.gut && this.gut.pressure > 0.65) {
       this.warned.gut = true;
-      this.hud.showToast('That one felt... risky.', 3);
+      this.hud.showToast('That one was wet. Easy on the farts.', 3);
     } else if (this.warned.gut && this.gut.pressure < 0.4) {
       this.warned.gut = false;
     }
@@ -396,11 +396,11 @@ export class Game {
       const p = this.progression;
       const status = p.pendingPicks > 0 ? '<p><em>LEVEL UP!</em></p>' : `<p>LV ${p.level} — ${p.xp}/${p.xpToNext} XP</p>`;
       this.hud.showOverlay({
-        title: 'RELIEF.',
+        title: 'SWEET RELIEF.',
         body: `<p>Level ${this.levelIndex + 1} cleared in ${formatTime(this.elapsed)} with your bladder at ${Math.round(this.bladder.level * 100)}%.</p>
-               <p>You flush. The water keeps running. Somewhere, far off, another toilet drips.</p>
+               <p>You piss like a racehorse for a full minute. You flush. Somewhere, far off, another toilet gurgles.</p>
                <table class="xp-lines">${rows}<tr><td>Total</td><td>+${this.reward.total} XP</td></tr></table>${status}`,
-        hint: p.pendingPicks > 0 ? 'CLICK TO LEVEL UP' : 'CLICK TO GO DEEPER',
+        hint: p.pendingPicks > 0 ? 'CLICK TO LEVEL UP' : "CLICK TO GO DEEPER (YOU'LL HAVE TO GO AGAIN)",
         variant: 'win',
       });
     } else {
@@ -413,16 +413,16 @@ export class Game {
     switch (this.lossReason) {
       case 'caught':
         return {
-          title: 'SOMETHING FOUND YOU.',
-          body: `<p>The ${this.killer?.def.name ?? 'thing'} got you. On the bright side, you no longer need the bathroom.</p>`,
+          title: 'YOU GOT FUCKING EATEN.',
+          body: `<p>The ${this.killer?.def.name ?? 'thing'} got you. You pissed yourself on the way down, but that's the least of your problems now.</p>`,
         };
       case 'pooped':
         return {
-          title: 'YOU POOPED YOUR PANTS.',
-          body: '<p>You flew too close to the sun on wings of gas.</p><p>The carpet absorbs it. The carpet absorbs everything.</p>',
+          title: 'YOU SHIT YOURSELF.',
+          body: "<p>That wasn't a fart. That was a full load, straight into your khakis.</p><p>The carpet absorbs it. The carpet absorbs everything.</p>",
         };
       case 'accident':
-        return { title: 'YOU HAD AN ACCIDENT.', body: '<p>The carpet was already damp. Nobody will notice. Probably.</p>' };
+        return { title: 'YOU PISSED YOURSELF.', body: '<p>Hot piss runs down both legs and into your shoes.</p><p>The carpet was already damp. Now you know why.</p>' };
     }
   }
 
@@ -445,7 +445,7 @@ export class Game {
       }
       item.use({ player: this.player, bladder: this.bladder, gut: this.gut });
       this.audio.blip('use');
-      this.hud.showToast(`Used ${item.name}.`, 2);
+      this.hud.showToast(`Used ${item.name}. Hold it...`, 2);
       this.refreshInventory();
     }
   }
@@ -464,7 +464,7 @@ export class Game {
   private useDiaper(): boolean {
     if (!this.inventory.take('diaper')) return false;
     this.audio.blip('use');
-    this.hud.showToast('The diaper held. Barely.', 3);
+    this.hud.showToast('You let it rip into the diaper. It held. Barely.', 3);
     this.refreshInventory();
     return true;
   }
@@ -494,7 +494,7 @@ export class Game {
     const level = this.progression.level - this.progression.pendingPicks + 1;
     this.hud.showPerkChoice(
       'LEVEL UP!',
-      `You are now level ${level}. Somewhere in the walls, something else is getting stronger too. Choose a perk:`,
+      `You are now level ${level}. Your bladder is tougher, your asshole tighter, and something in the walls is getting stronger too. Choose a perk:`,
       this.perkOffer.map((perk) => {
         const rank = this.progression.rank(perk);
         return { name: perk.name, description: perk.description, rankLabel: `RANK ${rank + 1}/${perk.maxRank}` };
@@ -514,9 +514,9 @@ export class Game {
   private win(): void {
     const lines: XpLine[] = [
       { label: `Floor ${this.levelIndex + 1} cleared`, xp: 60 + 15 * this.levelIndex },
-      { label: `Bladder to spare (${Math.round((1 - this.bladder.level) * 100)}%)`, xp: Math.round((1 - this.bladder.level) * 100) },
+      { label: `Piss room left (${Math.round((1 - this.bladder.level) * 100)}%)`, xp: Math.round((1 - this.bladder.level) * 100) },
     ];
-    if (!this.spotted) lines.push({ label: 'Never spotted', xp: 40 });
+    if (!this.spotted) lines.push({ label: 'Never got spotted', xp: 40 });
     const total = lines.reduce((sum, l) => sum + l.xp, 0);
     this.reward = { lines, total };
     this.progression.addXp(total);

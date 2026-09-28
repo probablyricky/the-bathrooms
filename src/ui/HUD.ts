@@ -66,7 +66,7 @@ export class HUD {
       <div class="hud-meters">
         <div class="meter-label">BLADDER <span class="bladder-pct"></span></div>
         <div class="meter bladder"><div class="fill"></div></div>
-        <div class="meter-label small">GUT PRESSURE <span class="key-hint">[F] FART BOOST</span></div>
+        <div class="meter-label small">SHART RISK <span class="key-hint">[F] FART BOOST</span></div>
         <div class="meter gut"><div class="fill"></div></div>
         <div class="meter-label small">STAMINA</div>
         <div class="meter stamina"><div class="fill"></div></div>

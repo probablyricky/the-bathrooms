@@ -22,7 +22,7 @@ npm run build    # static build in dist/, host anywhere
 | WASD / arrow up/down | move (A/D strafe) |
 | Mouse (click to lock) / arrow left/right | look / turn |
 | Shift | sprint (fills the bladder faster) |
-| F | fart boost: short burst of speed, but builds gut pressure. Chain them and you poop your pants. Farts are loud. |
+| F | fart boost: short burst of speed, but builds gut pressure. Chain them and you shit yourself. Farts are loud. |
 | 1 / 2 / 3 | use Energy Drink / Antacid / Almond Water (Adult Diapers work automatically) |
 | P / Esc | pause |
 

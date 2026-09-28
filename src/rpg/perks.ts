@@ -14,7 +14,7 @@ export const PERKS: readonly PerkDef[] = [
   {
     id: 'iron_bladder',
     name: 'Iron Bladder',
-    description: 'Bladder fills 12% slower.',
+    description: 'Piss fills up 12% slower.',
     maxRank: 3,
     apply: (s) => (s.bladderRate *= 0.88),
   },
@@ -31,14 +31,14 @@ export const PERKS: readonly PerkDef[] = [
   {
     id: 'steel_gut',
     name: 'Steel Gut',
-    description: 'Farts build 20% less gut pressure.',
+    description: 'Farts build 20% less shart risk.',
     maxRank: 3,
     apply: (s) => (s.fartPressure *= 0.8),
   },
   {
     id: 'silent_but_deadly',
     name: 'Silent But Deadly',
-    description: 'Creatures hear your farts from 35% less far.',
+    description: 'Your farts are 35% quieter. Still smell like death.',
     maxRank: 2,
     apply: (s) => (s.fartNoise *= 0.65),
   },
