@@ -72,12 +72,12 @@ export const SCRIPTURE: readonly ScripturePage[] = [
     text: 'Almond Water is the holy water of Urinos. How it makes you need to piss less is a mystery of the faith. Do not ask.',
   },
   {
-    title: 'THE BOOK OF HOLDING, III:2',
-    text: 'The Diaper is the Vestment of the Unworthy. It lets a pilgrim fail once and keep walking, soaked in shame.',
+    title: 'THE BOOK OF SECRETS, I:1',
+    text: 'Where the wallpaper glows a little more golden, do not stop. Walk into it. Urinos keeps a shrine for pilgrims who look closely.',
   },
   {
     title: 'THE BOOK OF HOLDING, IV:1',
-    text: 'There is no last toilet. Every Throne leads to a deeper trial. The tribute never ends, because you will always have to go again.',
+    text: 'Whoever reads all ten verses in one pilgrimage will not be sent to an ordinary Throne. They will be summoned to the Twin Thrones.',
   },
 ];
 
@@ -101,3 +101,21 @@ export const LOSS_LORE = {
   caught: (usher: string) =>
     `<p class="lore">You are dragged before the Twin Thrones by ${usher}.</p><p>You soil yourself on the way. Both gods take their share.</p>`,
 };
+
+export const FINAL_VERSE_TOAST = 'THE FINAL VERSE IS COMPLETE. The next Throne leads to the Twin Thrones.';
+
+export const SECRET_FLOOR_LORE =
+  'THE LAST TRIAL: The Two are sitting side by side, waiting. Every Usher and Hound is here. Do not keep the gods waiting.';
+
+export const SHRINE_FOUND_TOAST = 'You walked straight through the wall. The air smells like warm pennies.';
+
+export const SHRINE_INTRO =
+  'A golden idol of URINOS squats on a pedestal, dripping. Nothing that hunts you can follow you in here. The idol offers a bargain:';
+
+export const TRUE_ENDING = `
+  <p>You sit on the golden throne. Then, to be safe, on the brown one.</p>
+  <p class="lore piss">URINOS weeps golden tears.</p>
+  <p class="lore shit">SKATHOTH lets out a long, satisfied rumble.</p>
+  <p>They were never trying to make you soil yourself. They wanted someone who could hold it long enough to read every verse and still make it to the Thrones.
+  You are that pilgrim. You are the Holder.</p>
+  <p class="lore">...Then they tell you the bad news. You drank a lot of Almond Water on the way down. You will have to go again. Soon.</p>`;

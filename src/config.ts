@@ -141,6 +141,27 @@ export const LEVELS: LevelDef[] = [
   },
 ];
 
+/** The hidden floor reached by reading every scripture page in one run. */
+export const SECRET_FLOOR: LevelDef = {
+  name: 'The Twin Thrones',
+  width: 21,
+  height: 21,
+  roomCount: 3,
+  loopChance: 0.2,
+  lightDensity: 0.25,
+  bladderSlack: 1.8,
+  pickups: 3,
+  creatures: [
+    { type: 'smiler', count: 2 },
+    { type: 'hound', count: 2 },
+  ],
+};
+
+export const SECRETS = {
+  /** Chance per floor that a hidden Golden Door shrine is carved into the maze. */
+  shrineChance: 0.5,
+};
+
 /** Hand-authored levels first, then procedurally escalating ones. */
 export function getLevelDef(index: number): LevelDef {
   if (index < LEVELS.length) return LEVELS[index];

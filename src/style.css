@@ -365,3 +365,42 @@ body {
     opacity: 0.25;
   }
 }
+
+.overlay-inner {
+  max-height: 96vh;
+  overflow-y: auto;
+}
+
+.codex-line {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #d8c890;
+}
+
+.codex-new {
+  color: #ffd84a;
+  border: 2px dashed #b8a44a;
+  padding: 6px 10px;
+}
+
+.codex {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.codex td {
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(184, 164, 74, 0.4);
+  vertical-align: top;
+}
+
+.codex td:first-child {
+  white-space: nowrap;
+  color: #ffd84a;
+}
+
+.codex tr.locked td {
+  color: #7a7258;
+}

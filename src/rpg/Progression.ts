@@ -53,6 +53,11 @@ export class Progression {
     return picked;
   }
 
+  /** Adds a rank without spending a level-up. */
+  grant(perk: PerkDef): void {
+    this.ranks.set(perk.id, this.rank(perk) + 1);
+  }
+
   choose(perk: PerkDef): void {
     this.ranks.set(perk.id, this.rank(perk) + 1);
     this.pendingPicks = Math.max(0, this.pendingPicks - 1);

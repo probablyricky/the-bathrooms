@@ -100,8 +100,8 @@ export class HUD {
     this.hud.classList.toggle('hidden', !visible);
   }
 
-  setLevel(index: number, name: string): void {
-    this.levelLabel.textContent = `LEVEL ${index + 1} — ${name.toUpperCase()}`;
+  setLevel(label: string): void {
+    this.levelLabel.textContent = label.toUpperCase();
   }
 
   setProgress(level: number, xp: number, xpToNext: number): void {
@@ -127,8 +127,14 @@ export class HUD {
   }
 
   /** Level-up screen: clickable perk cards (also selectable with 1-3 by the caller). */
-  showPerkChoice(title: string, intro: string, cards: readonly PerkCard[], onPick: (index: number) => void): void {
-    this.showOverlay({ title, body: `<p>${intro}</p>`, hint: 'CLICK A PERK OR PRESS 1-3', variant: 'levelup' });
+  showPerkChoice(
+    title: string,
+    intro: string,
+    cards: readonly PerkCard[],
+    onPick: (index: number) => void,
+    hint = 'CLICK A PERK OR PRESS 1-3',
+  ): void {
+    this.showOverlay({ title, body: `<p>${intro}</p>`, hint, variant: 'levelup' });
     const row = el('div', 'perk-row');
     cards.forEach((c, i) => {
       const card = el('button', 'perk-card');

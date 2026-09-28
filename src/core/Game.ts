@@ -1,16 +1,31 @@
 import * as THREE from 'three';
 import { AudioSystem } from '../audio/AudioSystem';
-import { BLADDER, CAMERA, PLAYER, RENDER, getLevelDef } from '../config';
+import { BLADDER, CAMERA, PLAYER, RENDER, SECRETS, SECRET_FLOOR, getLevelDef } from '../config';
 import { Creature, type CreatureContext } from '../entities/Creature';
 import { CREATURE_TYPES } from '../entities/creatureTypes';
 import { FartClouds } from '../entities/FartClouds';
 import { Player } from '../entities/Player';
 import { PS1Renderer } from '../render/PS1Renderer';
-import { CREATURE_LORE, floorLore, LEVEL_UP_LORE, LOSS_LORE, SCRIPTURE, TITLE_LORE, WIN_LORE } from '../lore/lore';
+import {
+  CREATURE_LORE,
+  FINAL_VERSE_TOAST,
+  floorLore,
+  LEVEL_UP_LORE,
+  LOSS_LORE,
+  SCRIPTURE,
+  SECRET_FLOOR_LORE,
+  SHRINE_FOUND_TOAST,
+  SHRINE_INTRO,
+  TITLE_LORE,
+  TRUE_ENDING,
+  WIN_LORE,
+} from '../lore/lore';
+import { SaveData } from '../meta/SaveData';
 import { Inventory, type InventorySnapshot } from '../rpg/Inventory';
 import { ITEMS, ITEM_LIST } from '../rpg/items';
 import type { PerkDef } from '../rpg/perks';
 import { Progression, type XpLine } from '../rpg/Progression';
+import { SHRINE_OFFERS } from '../rpg/shrine';
 import { baseStats } from '../rpg/Stats';
 import { createTextures, type TextureLibrary } from '../render/textures';
 import { Bladder } from '../systems/Bladder';
@@ -20,10 +35,22 @@ import { clamp, damp } from '../utils/math';
 import { Rng, hashSeed } from '../utils/rng';
 import { Level } from '../world/Level';
 import { Pickups } from '../world/Pickups';
+import { pickToilet, TOILET_LIST, TOILET_TYPES, type ToiletDef } from '../world/toiletTypes';
 import { Input } from './Input';
 import { OverShoulderCamera } from './OverShoulderCamera';
 
-type GameState = 'title' | 'playing' | 'paused' | 'dying' | 'winning' | 'won' | 'levelup' | 'lost';
+type GameState =
+  | 'title'
+  | 'playing'
+  | 'paused'
+  | 'dying'
+  | 'winning'
+  | 'won'
+  | 'levelup'
+  | 'lost'
+  | 'shrine'
+  | 'ending'
+  | 'codex';
 type LossReason = 'accident' | 'caught' | 'pooped';
 
 const WIN_DISTANCE = 1.2;
@@ -69,7 +96,12 @@ export class Game {
   private levelStartInventory: InventorySnapshot = new Map();
   private pickups: Pickups | null = null;
   private perkOffer: PerkDef[] = [];
-  private reward: { lines: XpLine[]; total: number } = { lines: [], total: 0 };
+  private reward: { lines: XpLine[]; total: number; newToilet: ToiletDef | null } = { lines: [], total: 0, newToilet: null };
+  private save = new SaveData();
+  private onSecretFloor = false;
+  private secretFloorDone = false;
+  private shrineFound = false;
+  private shrineUsed = false;
   private spotted = false;
   private pagesRead = 0;
   private pagesAtLevelStart = 0;
@@ -121,6 +153,9 @@ export class Game {
       if ((e.code === 'Enter' || e.code === 'Space') && this.state !== 'playing') this.advance();
       const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
       if (digit >= 0 && this.state === 'levelup') this.pickPerk(digit);
+      if (digit >= 0 && this.state === 'shrine') this.pickShrine(digit);
+      if (e.code === 'KeyC' && this.state === 'title') this.showCodex();
+      else if ((e.code === 'KeyC' || e.code === 'Escape') && this.state === 'codex') this.showTitle();
     });
     this.input.onLockChange = (locked) => {
       if (locked) this.hadLock = true;
@@ -131,8 +166,32 @@ export class Game {
   start(): void {
     this.loadLevel(0, true);
     this.hud.setHudVisible(false);
-    this.hud.showOverlay({ title: 'HOLD IT', body: TITLE_BODY, hint: 'CLICK TO START', variant: 'title' });
+    this.showTitle();
     requestAnimationFrame(this.frame);
+  }
+
+  private showTitle(): void {
+    this.state = 'title';
+    const s = this.save;
+    const summary = `<p class="codex-line">CODEX ${s.toiletCount}/${TOILET_LIST.length} THRONES · ${s.shrines} SHRINES FOUND · ${s.trueEnding ? 'THE HOLDER' : '???'}</p>`;
+    this.hud.showOverlay({ title: 'HOLD IT', body: TITLE_BODY + summary, hint: 'CLICK TO START · PRESS C FOR THE CODEX', variant: 'title' });
+  }
+
+  private showCodex(): void {
+    this.state = 'codex';
+    const s = this.save;
+    const rows = TOILET_LIST.map((t) =>
+      s.hasToilet(t.id) ? `<tr><td>${t.name}</td><td>${t.lore}</td></tr>` : '<tr class="locked"><td>???</td><td>Not yet used. Keep going.</td></tr>',
+    ).join('');
+    this.hud.showOverlay({
+      title: 'THE CODEX',
+      body: `<p class="lore">Every Throne you relieve yourself on is recorded here, for the glory of the Two.</p>
+        <table class="codex">${rows}</table>
+        <p>Golden Door shrines found: ${s.shrines} · Deepest floor: ${s.bestFloor || '—'}</p>
+        <p>True ending: ${s.trueEnding ? '<b class="piss">THE HOLDER</b>' : '??? <em>(read every verse in one run)</em>'}</p>`,
+      hint: 'CLICK OR PRESS C TO GO BACK',
+      variant: 'title',
+    });
   }
 
   private resize(): void {
@@ -150,14 +209,25 @@ export class Game {
         this.progression.reset();
         this.inventory.clear();
         this.pagesRead = 0;
+        this.onSecretFloor = false;
+        this.secretFloorDone = false;
         this.beginLevel();
+        break;
+      case 'codex':
+        this.showTitle();
+        break;
+      case 'ending':
+        this.onSecretFloor = false;
+        this.secretFloorDone = true;
+        if (this.progression.pendingPicks > 0) this.showPerkOffer();
+        else this.goNext();
         break;
       case 'paused':
         this.resume();
         break;
       case 'won':
         if (this.progression.pendingPicks > 0) this.showPerkOffer();
-        else this.nextLevel();
+        else this.goNext();
         break;
       case 'lost':
         this.attempt++;
@@ -165,6 +235,17 @@ export class Game {
         break;
       default:
         break;
+    }
+  }
+
+  /** After a clear: into the hidden Twin Thrones floor if every verse was read, otherwise one floor deeper. */
+  private goNext(): void {
+    if (!this.secretFloorDone && this.pagesRead >= SCRIPTURE.length) {
+      this.onSecretFloor = true;
+      this.attempt = 0;
+      this.beginLevel();
+    } else {
+      this.nextLevel();
     }
   }
 
@@ -189,7 +270,8 @@ export class Game {
     this.hud.hideOverlay();
     this.hud.setHudVisible(true);
     this.hud.showToast('You gotta piss SO bad. Find the damn toilet.', 4);
-    this.hud.showScripture(`LEVEL ${this.levelIndex + 1}`, floorLore(this.levelIndex), 6);
+    if (this.onSecretFloor) this.hud.showScripture('???', SECRET_FLOOR_LORE, 7);
+    else this.hud.showScripture(`LEVEL ${this.levelIndex + 1}`, floorLore(this.levelIndex), 6);
     this.input.requestLock();
   }
 
@@ -198,9 +280,13 @@ export class Game {
     for (const c of this.creatures) c.object.removeFromParent();
     this.creatures = [];
 
-    const def = getLevelDef(index);
-    const seed = preview ? 0xb0a7 : hashSeed(this.runSeed, index, this.attempt);
-    const level = new Level(def, this.textures, seed);
+    const secret = this.onSecretFloor && !preview;
+    const def = secret ? SECRET_FLOOR : getLevelDef(index);
+    const seed = preview ? 0xb0a7 : hashSeed(this.runSeed, secret ? 0x7717 : index, this.attempt);
+    const pickRng = new Rng(seed ^ 0x51a7);
+    const toilet = secret ? TOILET_TYPES.twin : preview ? TOILET_TYPES.porcelain : pickToilet(pickRng, index);
+    const shrine = !preview && !secret && pickRng.chance(SECRETS.shrineChance);
+    const level = new Level(def, this.textures, seed, toilet, shrine);
     this.level = level;
     this.rng = new Rng(seed ^ 0x9e3779b9);
     this.scene.add(level.group);
@@ -225,6 +311,12 @@ export class Game {
     const scriptures = this.pagesRead < SCRIPTURE.length ? 1 : 0;
     this.pickups = preview ? null : new Pickups(level, def.pickups + this.stats.pickupBonus, this.rng, scriptures);
     if (this.pickups) level.group.add(this.pickups.group);
+    const offering = level.shrineOfferingPoint();
+    if (this.pickups && offering && this.pagesRead + scriptures < SCRIPTURE.length) {
+      this.pickups.add({ kind: 'scripture' }, offering.x, offering.z);
+    }
+    this.shrineFound = false;
+    this.shrineUsed = false;
     this.spotted = false;
     this.pagesThisFloor = 0;
     this.hud.hideScripture();
@@ -239,7 +331,7 @@ export class Game {
     this.killer = null;
     this.playerCellKey = -1;
     this.warned = { urgent: false, critical: false, gut: false };
-    this.hud.setLevel(index, def.name);
+    this.hud.setLevel(secret ? `??? — ${def.name}` : `LEVEL ${index + 1} — ${def.name}`);
   }
 
   private pause(): void {
@@ -322,13 +414,26 @@ export class Game {
     const key = grid.idx(cell.cx, cell.cy);
     if (key !== this.playerCellKey) {
       this.playerCellKey = key;
-      this.playerField = grid.distanceField([cell]);
+      this.playerField = level.creatureGrid.distanceField([cell]);
+    }
+    if (level.isShrineCell(cell.cx, cell.cy)) {
+      if (!this.shrineFound) {
+        this.shrineFound = true;
+        this.save.recordShrine();
+        this.audio.blip('levelup');
+        this.hud.showToast(SHRINE_FOUND_TOAST, 4);
+      }
+      const room = level.shrine?.room;
+      if (!this.shrineUsed && room && room.cx === cell.cx && room.cy === cell.cy) {
+        this.openShrine();
+        return;
+      }
     }
 
     const ctx: CreatureContext = {
       dt,
       time: this.time,
-      grid,
+      grid: level.creatureGrid,
       rng: this.rng,
       playerPosition: pos,
       playerNoise: farted ? 3 : move.noise,
@@ -404,17 +509,25 @@ export class Game {
     if (this.transition < TRANSITION_SECONDS) return;
     this.input.releaseLock();
     this.hud.setHudVisible(false);
-    if (this.state === 'winning') {
+    if (this.state === 'winning' && this.onSecretFloor) {
+      this.state = 'ending';
+      this.save.completeTrueEnding();
+      this.hud.showOverlay({
+        title: 'THE HOLDER.',
+        body: TRUE_ENDING + this.rewardHtml(),
+        hint: 'CLICK TO KEEP GOING (THE TRIBUTE NEVER ENDS)',
+        variant: 'win',
+      });
+    } else if (this.state === 'winning') {
       this.state = 'won';
-      const rows = this.reward.lines.map((l) => `<tr><td>${l.label}</td><td>+${l.xp} XP</td></tr>`).join('');
       const p = this.progression;
-      const status = p.pendingPicks > 0 ? '<p><em>LEVEL UP!</em></p>' : `<p>LV ${p.level} — ${p.xp}/${p.xpToNext} XP</p>`;
+      const verse = this.pagesRead >= SCRIPTURE.length && !this.secretFloorDone ? `<p class="lore shit">${FINAL_VERSE_TOAST}</p>` : '';
       this.hud.showOverlay({
         title: 'SWEET RELIEF.',
         body: `<p>Level ${this.levelIndex + 1} cleared in ${formatTime(this.elapsed)} with your bladder at ${Math.round(this.bladder.level * 100)}%.</p>
                <p>You piss like a racehorse for a full minute. You flush. Somewhere, far off, another toilet gurgles.</p>
                <p class="lore">${WIN_LORE[this.levelIndex % WIN_LORE.length]}</p>
-               <table class="xp-lines">${rows}<tr><td>Total</td><td>+${this.reward.total} XP</td></tr></table>${status}`,
+               ${verse}${this.rewardHtml()}`,
         hint: p.pendingPicks > 0 ? 'CLICK TO LEVEL UP' : "CLICK TO GO DEEPER (YOU'LL HAVE TO GO AGAIN)",
         variant: 'win',
       });
@@ -475,6 +588,7 @@ export class Game {
         this.pagesThisFloor++;
         this.audio.blip('levelup');
         this.hud.showScripture(`${page.title}  (${this.pagesRead}/${SCRIPTURE.length})`, page.text);
+        if (this.pagesRead === SCRIPTURE.length && !this.secretFloorDone) this.hud.showToast(FINAL_VERSE_TOAST, 6);
         continue;
       }
       const item = got.def;
@@ -507,11 +621,55 @@ export class Game {
     this.hud.setProgress(this.progression.level, this.progression.xp, this.progression.xpToNext);
   }
 
+  private rewardHtml(): string {
+    const rows = this.reward.lines.map((l) => `<tr><td>${l.label}</td><td>+${l.xp} XP</td></tr>`).join('');
+    const p = this.progression;
+    const status = p.pendingPicks > 0 ? '<p><em>LEVEL UP!</em></p>' : `<p>LV ${p.level} — ${p.xp}/${p.xpToNext} XP</p>`;
+    const t = this.reward.newToilet;
+    const codex = t ? `<p class="codex-new">NEW CODEX ENTRY: <b>${t.name}</b><br/>${t.lore}</p>` : '';
+    return `${codex}<table class="xp-lines">${rows}<tr><td>Total</td><td>+${this.reward.total} XP</td></tr></table>${status}`;
+  }
+
+  private openShrine(): void {
+    this.shrineUsed = true;
+    this.state = 'shrine';
+    this.input.releaseLock();
+    this.audio.blip('levelup');
+    this.hud.showPerkChoice(
+      'SHRINE OF URINOS',
+      SHRINE_INTRO,
+      SHRINE_OFFERS.map((o) => ({ name: o.name, description: o.description, rankLabel: 'BARGAIN' })),
+      (i) => this.pickShrine(i),
+      'CHOOSE A BARGAIN OR PRESS 1-3',
+    );
+  }
+
+  private pickShrine(index: number): void {
+    const offer = SHRINE_OFFERS[index];
+    if (this.state !== 'shrine' || !offer) return;
+    this.input.endFrame();
+    const message = offer.accept({
+      progression: this.progression,
+      inventory: this.inventory,
+      bladder: this.bladder,
+      gut: this.gut,
+      rng: this.rng,
+    });
+    this.stats = this.progression.stats();
+    this.player.stats = this.stats;
+    this.refreshInventory();
+    this.refreshProgress();
+    this.state = 'playing';
+    this.hud.hideOverlay();
+    this.hud.showToast(message, 4);
+    this.input.requestLock();
+  }
+
   private showPerkOffer(): void {
     this.perkOffer = this.progression.offer(this.rng);
     if (this.perkOffer.length === 0) {
       this.progression.pendingPicks = 0;
-      this.nextLevel();
+      this.goNext();
       return;
     }
     this.state = 'levelup';
@@ -531,20 +689,27 @@ export class Game {
   private pickPerk(index: number): void {
     const perk = this.perkOffer[index];
     if (this.state !== 'levelup' || !perk) return;
+    this.input.endFrame();
     this.progression.choose(perk);
     if (this.progression.pendingPicks > 0) this.showPerkOffer();
-    else this.nextLevel();
+    else this.goNext();
   }
 
   private win(): void {
     const lines: XpLine[] = [
-      { label: `Floor ${this.levelIndex + 1} cleared`, xp: 60 + 15 * this.levelIndex },
+      this.onSecretFloor
+        ? { label: 'Survived the Twin Thrones', xp: 250 }
+        : { label: `Floor ${this.levelIndex + 1} cleared`, xp: 60 + 15 * this.levelIndex },
       { label: `Piss room left (${Math.round((1 - this.bladder.level) * 100)}%)`, xp: Math.round((1 - this.bladder.level) * 100) },
     ];
     if (!this.spotted) lines.push({ label: 'Never got spotted', xp: 40 });
     if (this.pagesThisFloor > 0) lines.push({ label: 'Read the holy scripture', xp: 25 * this.pagesThisFloor });
+    if (this.shrineFound) lines.push({ label: 'Found the secret shrine', xp: 50 });
     const total = lines.reduce((sum, l) => sum + l.xp, 0);
-    this.reward = { lines, total };
+    const toilet = this.level?.toiletType;
+    const newToilet = toilet && this.save.unlockToilet(toilet.id) ? toilet : null;
+    this.save.recordFloor(this.levelIndex + 1);
+    this.reward = { lines, total, newToilet };
     this.progression.addXp(total);
     this.refreshProgress();
     this.state = 'winning';

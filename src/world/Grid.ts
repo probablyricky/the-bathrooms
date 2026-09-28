@@ -30,6 +30,12 @@ export class Grid {
     this.cells = new Uint8Array(width * height).fill(WALL);
   }
 
+  clone(): Grid {
+    const g = new Grid(this.width, this.height);
+    g.cells.set(this.cells);
+    return g;
+  }
+
   inBounds(cx: number, cy: number): boolean {
     return cx >= 0 && cy >= 0 && cx < this.width && cy < this.height;
   }

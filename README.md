@@ -69,3 +69,11 @@ src/
 - **New item**: add an entry to `ITEMS` in `src/rpg/items.ts` (effect, hotkey, spawn weight, model).
 - **New texture / look**: add a generator in `src/render/textures.ts`; PS1 feel is
   controlled by `RENDER` in `src/config.ts`.
+
+## Collectibles & secrets
+
+Progress below is saved in the browser (localStorage) and survives between runs.
+
+- **Toilet Codex** — each floor's goal is one of several thrones (Porcelain, Golden Throne of Urinos, squat pit, urinal trough, porta-potty, janitor's bucket...). Using one for the first time adds it to the Codex. Press **C** on the title screen to view it. Add new ones in `src/world/toiletTypes.ts`.
+- **Golden Door shrines** — some floors hide a dead end behind a wall you can walk straight through (look for wallpaper that glows a little more golden). Inside: a scripture page, sanctuary from creatures, and a bargain with the idol of Urinos (`src/rpg/shrine.ts`). Chance per floor is `SECRETS.shrineChance` in `src/config.ts`.
+- **The Final Verse** — read all 10 scripture pages in one run and the next toilet leads to a hidden floor, *The Twin Thrones* (`SECRET_FLOOR`), with the true ending.
