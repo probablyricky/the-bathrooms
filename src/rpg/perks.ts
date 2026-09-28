@@ -38,7 +38,7 @@ export const PERKS: readonly PerkDef[] = [
   {
     id: 'silent_but_deadly',
     name: 'Silent But Deadly',
-    description: 'Your farts are 35% quieter. Still smell like death.',
+    description: 'Pray to Skathoth quietly: farts are 35% quieter.',
     maxRank: 2,
     apply: (s) => (s.fartNoise *= 0.65),
   },

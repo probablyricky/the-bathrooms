@@ -6,6 +6,7 @@ import { CREATURE_TYPES } from '../entities/creatureTypes';
 import { FartClouds } from '../entities/FartClouds';
 import { Player } from '../entities/Player';
 import { PS1Renderer } from '../render/PS1Renderer';
+import { CREATURE_LORE, floorLore, LEVEL_UP_LORE, LOSS_LORE, SCRIPTURE, TITLE_LORE, WIN_LORE } from '../lore/lore';
 import { Inventory, type InventorySnapshot } from '../rpg/Inventory';
 import { ITEMS, ITEM_LIST } from '../rpg/items';
 import type { PerkDef } from '../rpg/perks';
@@ -32,7 +33,7 @@ const FADE_CAUGHT = new THREE.Color(0, 0, 0);
 const FADE_WIN = new THREE.Color(1, 1, 1);
 const FADE_POOPED = new THREE.Color(0.36, 0.22, 0.07);
 
-const TITLE_BODY = `
+const TITLE_BODY = `${TITLE_LORE}
   <p>You no-clipped out of reality into the endless piss-yellow halls.<br/>
   Worse: you have to take the <em>biggest</em> leak of your life, and your ass is rumbling.</p>
   <p>Find the shitter before you piss yourself. Follow the <b>WC</b> arrows
@@ -70,6 +71,9 @@ export class Game {
   private perkOffer: PerkDef[] = [];
   private reward: { lines: XpLine[]; total: number } = { lines: [], total: 0 };
   private spotted = false;
+  private pagesRead = 0;
+  private pagesAtLevelStart = 0;
+  private pagesThisFloor = 0;
 
   private state: GameState = 'title';
   private levelIndex = 0;
@@ -145,6 +149,7 @@ export class Game {
         this.attempt = 0;
         this.progression.reset();
         this.inventory.clear();
+        this.pagesRead = 0;
         this.beginLevel();
         break;
       case 'paused':
@@ -170,8 +175,13 @@ export class Game {
   }
 
   private beginLevel(): void {
-    if (this.attempt === 0) this.levelStartInventory = this.inventory.snapshot();
-    else this.inventory.restore(this.levelStartInventory);
+    if (this.attempt === 0) {
+      this.levelStartInventory = this.inventory.snapshot();
+      this.pagesAtLevelStart = this.pagesRead;
+    } else {
+      this.inventory.restore(this.levelStartInventory);
+      this.pagesRead = this.pagesAtLevelStart;
+    }
     this.refreshInventory();
     this.refreshProgress();
     this.loadLevel(this.levelIndex, false);
@@ -179,6 +189,7 @@ export class Game {
     this.hud.hideOverlay();
     this.hud.setHudVisible(true);
     this.hud.showToast('You gotta piss SO bad. Find the damn toilet.', 4);
+    this.hud.showScripture(`LEVEL ${this.levelIndex + 1}`, floorLore(this.levelIndex), 6);
     this.input.requestLock();
   }
 
@@ -211,9 +222,12 @@ export class Game {
         }
       }
     }
-    this.pickups = preview ? null : new Pickups(level, def.pickups + this.stats.pickupBonus, this.rng);
+    const scriptures = this.pagesRead < SCRIPTURE.length ? 1 : 0;
+    this.pickups = preview ? null : new Pickups(level, def.pickups + this.stats.pickupBonus, this.rng, scriptures);
     if (this.pickups) level.group.add(this.pickups.group);
     this.spotted = false;
+    this.pagesThisFloor = 0;
+    this.hud.hideScripture();
 
     const walkSeconds = level.optimalPathLength / PLAYER.walkSpeed;
     this.bladder.reset(walkSeconds * def.bladderSlack + BLADDER.bonusSeconds);
@@ -399,6 +413,7 @@ export class Game {
         title: 'SWEET RELIEF.',
         body: `<p>Level ${this.levelIndex + 1} cleared in ${formatTime(this.elapsed)} with your bladder at ${Math.round(this.bladder.level * 100)}%.</p>
                <p>You piss like a racehorse for a full minute. You flush. Somewhere, far off, another toilet gurgles.</p>
+               <p class="lore">${WIN_LORE[this.levelIndex % WIN_LORE.length]}</p>
                <table class="xp-lines">${rows}<tr><td>Total</td><td>+${this.reward.total} XP</td></tr></table>${status}`,
         hint: p.pendingPicks > 0 ? 'CLICK TO LEVEL UP' : "CLICK TO GO DEEPER (YOU'LL HAVE TO GO AGAIN)",
         variant: 'win',
@@ -414,15 +429,15 @@ export class Game {
       case 'caught':
         return {
           title: 'YOU GOT FUCKING EATEN.',
-          body: `<p>The ${this.killer?.def.name ?? 'thing'} got you. You pissed yourself on the way down, but that's the least of your problems now.</p>`,
+          body: `<p>The ${this.killer?.def.name ?? 'thing'} got you. You pissed yourself on the way down, but that's the least of your problems now.</p>${LOSS_LORE.caught((this.killer && CREATURE_LORE[this.killer.def.id]) ?? 'something with too many teeth')}`,
         };
       case 'pooped':
         return {
           title: 'YOU SHIT YOURSELF.',
-          body: "<p>That wasn't a fart. That was a full load, straight into your khakis.</p><p>The carpet absorbs it. The carpet absorbs everything.</p>",
+          body: "<p>That wasn't a fart. That was a full load, straight into your khakis.</p><p>The carpet absorbs it. The carpet absorbs everything.</p>" + LOSS_LORE.pooped,
         };
       case 'accident':
-        return { title: 'YOU PISSED YOURSELF.', body: '<p>Hot piss runs down both legs and into your shoes.</p><p>The carpet was already damp. Now you know why.</p>' };
+        return { title: 'YOU PISSED YOURSELF.', body: '<p>Hot piss runs down both legs and into your shoes.</p><p>The carpet was already damp. Now you know why.</p>' + LOSS_LORE.accident };
     }
   }
 
@@ -452,7 +467,17 @@ export class Game {
 
   private collectPickups(): void {
     if (!this.pickups) return;
-    for (const item of this.pickups.collect(this.player.position)) {
+    for (const got of this.pickups.collect(this.player.position)) {
+      if (got.kind === 'scripture') {
+        const page = SCRIPTURE[this.pagesRead];
+        if (!page) continue;
+        this.pagesRead++;
+        this.pagesThisFloor++;
+        this.audio.blip('levelup');
+        this.hud.showScripture(`${page.title}  (${this.pagesRead}/${SCRIPTURE.length})`, page.text);
+        continue;
+      }
+      const item = got.def;
       this.inventory.add(item.id);
       this.audio.blip('pickup');
       this.hud.showToast(`+ ${item.name.toUpperCase()} [${item.keyLabel}]: ${item.description}`, 3.5);
@@ -494,7 +519,7 @@ export class Game {
     const level = this.progression.level - this.progression.pendingPicks + 1;
     this.hud.showPerkChoice(
       'LEVEL UP!',
-      `You are now level ${level}. Your bladder is tougher, your asshole tighter, and something in the walls is getting stronger too. Choose a perk:`,
+      `You are now level ${level}. ${LEVEL_UP_LORE}`,
       this.perkOffer.map((perk) => {
         const rank = this.progression.rank(perk);
         return { name: perk.name, description: perk.description, rankLabel: `RANK ${rank + 1}/${perk.maxRank}` };
@@ -517,6 +542,7 @@ export class Game {
       { label: `Piss room left (${Math.round((1 - this.bladder.level) * 100)}%)`, xp: Math.round((1 - this.bladder.level) * 100) },
     ];
     if (!this.spotted) lines.push({ label: 'Never got spotted', xp: 40 });
+    if (this.pagesThisFloor > 0) lines.push({ label: 'Read the holy scripture', xp: 25 * this.pagesThisFloor });
     const total = lines.reduce((sum, l) => sum + l.xp, 0);
     this.reward = { lines, total };
     this.progression.addXp(total);

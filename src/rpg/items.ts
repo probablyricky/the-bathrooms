@@ -77,7 +77,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   almond_water: {
     id: 'almond_water',
     name: 'Almond Water',
-    description: 'Somehow makes you need to piss less: -15%.',
+    description: 'Holy water of Urinos. Somehow makes you need to piss less: -15%.',
     key: 'Digit3',
     keyLabel: '3',
     weight: 2,
@@ -94,7 +94,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   diaper: {
     id: 'diaper',
     name: 'Adult Diaper',
-    description: 'Auto: catches one full piss or shit so you survive.',
+    description: 'Vestment of the Unworthy. Auto: catches one full piss or shit so you survive.',
     key: null,
     keyLabel: 'AUTO',
     weight: 1,

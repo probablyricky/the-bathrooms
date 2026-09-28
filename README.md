@@ -26,6 +26,14 @@ npm run build    # static build in dist/, host anywhere
 | 1 / 2 / 3 | use Energy Drink / Antacid / Almond Water (Adult Diapers work automatically) |
 | P / Esc | pause |
 
+## Lore
+
+The Backrooms are the temple of two gods: **URINOS**, the Golden Flood (piss), and **SKATHOTH**, the
+Brown Below (shit). Every floor is a Trial. The toilet is the Porcelain Throne, the only proper place for
+your tribute; soil yourself on the carpet and the gods take you instead. Smilers are Urinos' Grinning
+Ushers, and Hounds serve Skathoth. Farts are prayers to Skathoth. Each floor hides one page of scripture
+(+25 XP). All text is in `src/lore/lore.ts`.
+
 ## RPG layer
 
 - **XP** is earned on each clear: a floor bonus, bladder left to spare, and a bonus for never being spotted.

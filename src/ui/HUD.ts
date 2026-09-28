@@ -44,6 +44,8 @@ export class HUD {
   private xpLevel: HTMLElement;
   private xpFill: HTMLElement;
   private inventory: HTMLElement;
+  private scripture: HTMLElement;
+  private scriptureTimer = 0;
   private timer: HTMLElement;
   private toast: HTMLElement;
   private toastTimer = 0;
@@ -63,6 +65,7 @@ export class HUD {
         <span class="hud-timer"></span>
       </div>
       <div class="hud-inventory"></div>
+      <div class="hud-scripture"><div class="scripture-title"></div><div class="scripture-text"></div></div>
       <div class="hud-meters">
         <div class="meter-label">BLADDER <span class="bladder-pct"></span></div>
         <div class="meter bladder"><div class="fill"></div></div>
@@ -81,6 +84,7 @@ export class HUD {
     this.xpLevel = q(this.hud, '.xp-level');
     this.xpFill = q(this.hud, '.xp .fill');
     this.inventory = q(this.hud, '.hud-inventory');
+    this.scripture = q(this.hud, '.hud-scripture');
     this.timer = q(this.hud, '.hud-timer');
     this.toast = q(this.hud, '.hud-toast');
 
@@ -144,6 +148,18 @@ export class HUD {
     this.overlayBody.appendChild(row);
   }
 
+  showScripture(title: string, text: string, seconds = 9): void {
+    q(this.scripture, '.scripture-title').textContent = title;
+    q(this.scripture, '.scripture-text').textContent = text;
+    this.scripture.classList.add('visible');
+    this.scriptureTimer = seconds;
+  }
+
+  hideScripture(): void {
+    this.scriptureTimer = 0;
+    this.scripture.classList.remove('visible');
+  }
+
   showToast(text: string, seconds = 3): void {
     this.toast.textContent = text;
     this.toast.classList.add('visible');
@@ -151,6 +167,10 @@ export class HUD {
   }
 
   update(dt: number, f: HudFrame): void {
+    if (this.scriptureTimer > 0) {
+      this.scriptureTimer -= dt;
+      if (this.scriptureTimer <= 0) this.scripture.classList.remove('visible');
+    }
     const pct = Math.round(f.bladder * 100);
     this.bladderFill.style.width = `${pct}%`;
     const hue = 55 - 55 * Math.min(1, Math.max(0, (f.bladder - 0.4) / 0.6));
