@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PLAYER } from '../config';
 import type { Input } from '../core/Input';
 import { clamp, damp, smoothstep, turnToward, yawFromDir } from '../utils/math';
+import { baseStats, type PlayerStats } from '../rpg/Stats';
 import type { Grid } from '../world/Grid';
 import { buildPlayerModel, type HumanoidRig } from './models';
 
@@ -18,6 +19,8 @@ export class Player {
   readonly rig: HumanoidRig;
   readonly velocity = new THREE.Vector3();
   stamina = 1;
+  stats: PlayerStats = baseStats();
+  private energized = 0;
   private exhausted = false;
   private facing = 0;
   private stridePhase = 0;
@@ -39,6 +42,7 @@ export class Player {
     this.position.copy(position);
     this.velocity.set(0, 0, 0);
     this.stamina = 1;
+    this.energized = 0;
     this.exhausted = false;
     this.facing = yaw;
     this.rig.root.rotation.y = yaw;
@@ -64,11 +68,13 @@ export class Player {
     if (this.stamina <= 0) this.exhausted = true;
     if (this.exhausted && this.stamina > 0.35) this.exhausted = false;
     const sprinting = moving && input.sprint && !this.exhausted;
-    this.stamina = clamp(this.stamina + (sprinting ? -PLAYER.staminaDrain : PLAYER.staminaRegen) * dt, 0, 1);
+    this.energized = Math.max(0, this.energized - dt);
+    const drain = this.energized > 0 ? 0 : PLAYER.staminaDrain * this.stats.staminaDrain;
+    this.stamina = clamp(this.stamina + (sprinting ? -drain : PLAYER.staminaRegen * this.stats.staminaRegen) * dt, 0, 1);
 
     let speed = sprinting ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
     speed *= 1 - PLAYER.urgencySlowdown * smoothstep(0.75, 1, urgency);
-    speed *= speedMultiplier;
+    speed *= speedMultiplier * this.stats.moveSpeed;
     const k = damp(PLAYER.accel, dt);
     this.velocity.x += (wx * speed * (moving ? 1 : 0) - this.velocity.x) * k;
     this.velocity.z += (wz * speed * (moving ? 1 : 0) - this.velocity.z) * k;
@@ -83,6 +89,17 @@ export class Player {
     const groundSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     const footstep = this.animate(dt, groundSpeed, urgency);
     return { moving, sprinting, noise: !moving ? 0 : sprinting ? 2 : 1, footstep };
+  }
+
+  /** Full stamina and no stamina drain for `seconds`. */
+  energize(seconds: number): void {
+    this.stamina = 1;
+    this.exhausted = false;
+    this.energized = seconds;
+  }
+
+  get isEnergized(): boolean {
+    return this.energized > 0;
   }
 
   setVisible(v: boolean): void {

@@ -6,6 +6,11 @@ import { CREATURE_TYPES } from '../entities/creatureTypes';
 import { FartClouds } from '../entities/FartClouds';
 import { Player } from '../entities/Player';
 import { PS1Renderer } from '../render/PS1Renderer';
+import { Inventory, type InventorySnapshot } from '../rpg/Inventory';
+import { ITEMS, ITEM_LIST } from '../rpg/items';
+import type { PerkDef } from '../rpg/perks';
+import { Progression, type XpLine } from '../rpg/Progression';
+import { baseStats } from '../rpg/Stats';
 import { createTextures, type TextureLibrary } from '../render/textures';
 import { Bladder } from '../systems/Bladder';
 import { Gut } from '../systems/Gut';
@@ -13,10 +18,11 @@ import { HUD, formatTime } from '../ui/HUD';
 import { clamp, damp } from '../utils/math';
 import { Rng, hashSeed } from '../utils/rng';
 import { Level } from '../world/Level';
+import { Pickups } from '../world/Pickups';
 import { Input } from './Input';
 import { OverShoulderCamera } from './OverShoulderCamera';
 
-type GameState = 'title' | 'playing' | 'paused' | 'dying' | 'winning' | 'won' | 'lost';
+type GameState = 'title' | 'playing' | 'paused' | 'dying' | 'winning' | 'won' | 'levelup' | 'lost';
 type LossReason = 'accident' | 'caught' | 'pooped';
 
 const WIN_DISTANCE = 1.2;
@@ -36,6 +42,7 @@ const TITLE_BODY = `
     <tr><td>MOUSE / ←→</td><td>look / turn</td></tr>
     <tr><td>SHIFT</td><td>sprint (jostles the bladder)</td></tr>
     <tr><td>F</td><td>fart boost (don't overdo it)</td></tr>
+    <tr><td>1 / 2 / 3</td><td>use item</td></tr>
     <tr><td>P / ESC</td><td>pause</td></tr>
   </table>`;
 
@@ -55,6 +62,14 @@ export class Game {
   private level: Level | null = null;
   private creatures: Creature[] = [];
   private rng = new Rng(1);
+  private progression = new Progression();
+  private stats = baseStats();
+  private inventory = new Inventory();
+  private levelStartInventory: InventorySnapshot = new Map();
+  private pickups: Pickups | null = null;
+  private perkOffer: PerkDef[] = [];
+  private reward: { lines: XpLine[]; total: number } = { lines: [], total: 0 };
+  private spotted = false;
 
   private state: GameState = 'title';
   private levelIndex = 0;
@@ -100,6 +115,8 @@ export class Game {
     });
     window.addEventListener('keydown', (e) => {
       if ((e.code === 'Enter' || e.code === 'Space') && this.state !== 'playing') this.advance();
+      const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+      if (digit >= 0 && this.state === 'levelup') this.pickPerk(digit);
     });
     this.input.onLockChange = (locked) => {
       if (locked) this.hadLock = true;
@@ -126,15 +143,16 @@ export class Game {
         this.runSeed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
         this.levelIndex = 0;
         this.attempt = 0;
+        this.progression.reset();
+        this.inventory.clear();
         this.beginLevel();
         break;
       case 'paused':
         this.resume();
         break;
       case 'won':
-        this.levelIndex++;
-        this.attempt = 0;
-        this.beginLevel();
+        if (this.progression.pendingPicks > 0) this.showPerkOffer();
+        else this.nextLevel();
         break;
       case 'lost':
         this.attempt++;
@@ -145,7 +163,17 @@ export class Game {
     }
   }
 
+  private nextLevel(): void {
+    this.levelIndex++;
+    this.attempt = 0;
+    this.beginLevel();
+  }
+
   private beginLevel(): void {
+    if (this.attempt === 0) this.levelStartInventory = this.inventory.snapshot();
+    else this.inventory.restore(this.levelStartInventory);
+    this.refreshInventory();
+    this.refreshProgress();
     this.loadLevel(this.levelIndex, false);
     this.state = 'playing';
     this.hud.hideOverlay();
@@ -166,6 +194,8 @@ export class Game {
     this.rng = new Rng(seed ^ 0x9e3779b9);
     this.scene.add(level.group);
 
+    this.stats = this.progression.stats();
+    this.player.stats = this.stats;
     this.player.reset(level.spawn, level.spawnYaw);
     this.player.setVisible(true);
     this.rig.yaw = level.spawnYaw;
@@ -181,6 +211,9 @@ export class Game {
         }
       }
     }
+    this.pickups = preview ? null : new Pickups(level, def.pickups + this.stats.pickupBonus, this.rng);
+    if (this.pickups) level.group.add(this.pickups.group);
+    this.spotted = false;
 
     const walkSeconds = level.optimalPathLength / PLAYER.walkSpeed;
     this.bladder.reset(walkSeconds * def.bladderSlack + BLADDER.bonusSeconds);
@@ -238,6 +271,7 @@ export class Game {
     }
 
     level.update(dt);
+    this.pickups?.update(this.time);
     this.ps1.render(this.scene, this.rig.camera, {
       time: this.time,
       urgency: this.state === 'title' ? 0 : this.bladder.level,
@@ -256,10 +290,11 @@ export class Game {
     this.rig.look(look.dx, look.dy);
     this.rig.yaw -= this.input.turn * CAMERA.keyTurnSpeed * dt;
 
-    const farted = this.input.wasPressed('KeyF') && this.gut.tryFart();
+    this.useItems();
+    const farted = this.input.wasPressed('KeyF') && this.gut.tryFart(this.stats.fartPressure);
     this.gut.update(dt);
     const move = this.player.update(dt, this.input, this.rig.yaw, grid, this.bladder.level, this.gut.speedMultiplier);
-    this.bladder.update(dt, move.sprinting);
+    this.bladder.update(dt, move.sprinting, this.stats.bladderRate);
     if (move.footstep) this.audio.footstep(move.sprinting);
     if (farted) {
       this.farts.emit(this.player.position, this.player.object.rotation.y, this.gut.blown ? 14 : 6);
@@ -268,6 +303,7 @@ export class Game {
     this.farts.update(dt);
 
     const pos = this.player.position;
+    this.collectPickups();
     const cell = grid.cellOf(pos.x, pos.z);
     const key = grid.idx(cell.cx, cell.cy);
     if (key !== this.playerCellKey) {
@@ -282,11 +318,13 @@ export class Game {
       rng: this.rng,
       playerPosition: pos,
       playerNoise: farted ? 3 : move.noise,
+      noiseScale: farted ? this.stats.fartNoise : this.stats.stepNoise,
       playerField: this.playerField,
     };
     let fear = 0;
     for (const c of this.creatures) {
       c.update(ctx);
+      if (c.state === 'chase') this.spotted = true;
       const d = c.distanceTo(pos);
       fear = Math.max(fear, clamp(1 - d / 14, 0, 1) * (c.state === 'chase' ? 1 : 0.45));
       if (d < c.def.catchRadius) this.lose('caught', c);
@@ -323,8 +361,13 @@ export class Game {
     this.hudFrame(dt);
 
     if (this.state !== 'playing') return;
-    if (this.gut.blown) this.lose('pooped', null);
-    else if (this.bladder.full) this.lose('accident', null);
+    if (this.gut.blown) {
+      if (this.useDiaper()) this.gut.relieve(0.7);
+      else this.lose('pooped', null);
+    } else if (this.bladder.full) {
+      if (this.useDiaper()) this.bladder.level = 0.5;
+      else this.lose('accident', null);
+    }
     else if (Math.hypot(pos.x - level.toiletPosition.x, pos.z - level.toiletPosition.z) < WIN_DISTANCE) this.win();
   }
 
@@ -349,11 +392,15 @@ export class Game {
     this.hud.setHudVisible(false);
     if (this.state === 'winning') {
       this.state = 'won';
+      const rows = this.reward.lines.map((l) => `<tr><td>${l.label}</td><td>+${l.xp} XP</td></tr>`).join('');
+      const p = this.progression;
+      const status = p.pendingPicks > 0 ? '<p><em>LEVEL UP!</em></p>' : `<p>LV ${p.level} — ${p.xp}/${p.xpToNext} XP</p>`;
       this.hud.showOverlay({
         title: 'RELIEF.',
         body: `<p>Level ${this.levelIndex + 1} cleared in ${formatTime(this.elapsed)} with your bladder at ${Math.round(this.bladder.level * 100)}%.</p>
-               <p>You flush. The water keeps running. Somewhere, far off, another toilet drips.</p>`,
-        hint: 'CLICK TO GO DEEPER',
+               <p>You flush. The water keeps running. Somewhere, far off, another toilet drips.</p>
+               <table class="xp-lines">${rows}<tr><td>Total</td><td>+${this.reward.total} XP</td></tr></table>${status}`,
+        hint: p.pendingPicks > 0 ? 'CLICK TO LEVEL UP' : 'CLICK TO GO DEEPER',
         variant: 'win',
       });
     } else {
@@ -389,7 +436,91 @@ export class Game {
     });
   }
 
+  private useItems(): void {
+    for (const item of ITEM_LIST) {
+      if (!item.key || !item.use || !this.input.wasPressed(item.key)) continue;
+      if (!this.inventory.take(item.id)) {
+        this.hud.showToast(`No ${item.name} left.`, 1.5);
+        continue;
+      }
+      item.use({ player: this.player, bladder: this.bladder, gut: this.gut });
+      this.audio.blip('use');
+      this.hud.showToast(`Used ${item.name}.`, 2);
+      this.refreshInventory();
+    }
+  }
+
+  private collectPickups(): void {
+    if (!this.pickups) return;
+    for (const item of this.pickups.collect(this.player.position)) {
+      this.inventory.add(item.id);
+      this.audio.blip('pickup');
+      this.hud.showToast(`+ ${item.name.toUpperCase()} [${item.keyLabel}]: ${item.description}`, 3.5);
+      this.refreshInventory();
+    }
+  }
+
+  /** Consumes a diaper if one is carried. Returns true if it saved you. */
+  private useDiaper(): boolean {
+    if (!this.inventory.take('diaper')) return false;
+    this.audio.blip('use');
+    this.hud.showToast('The diaper held. Barely.', 3);
+    this.refreshInventory();
+    return true;
+  }
+
+  private refreshInventory(): void {
+    this.hud.setInventory(
+      this.inventory.entries().map(({ id, count }) => {
+        const d = ITEMS[id];
+        return { keyLabel: d.keyLabel, name: d.name, count, color: d.hudColor };
+      }),
+    );
+  }
+
+  private refreshProgress(): void {
+    this.hud.setProgress(this.progression.level, this.progression.xp, this.progression.xpToNext);
+  }
+
+  private showPerkOffer(): void {
+    this.perkOffer = this.progression.offer(this.rng);
+    if (this.perkOffer.length === 0) {
+      this.progression.pendingPicks = 0;
+      this.nextLevel();
+      return;
+    }
+    this.state = 'levelup';
+    this.audio.blip('levelup');
+    const level = this.progression.level - this.progression.pendingPicks + 1;
+    this.hud.showPerkChoice(
+      'LEVEL UP!',
+      `You are now level ${level}. Somewhere in the walls, something else is getting stronger too. Choose a perk:`,
+      this.perkOffer.map((perk) => {
+        const rank = this.progression.rank(perk);
+        return { name: perk.name, description: perk.description, rankLabel: `RANK ${rank + 1}/${perk.maxRank}` };
+      }),
+      (i) => this.pickPerk(i),
+    );
+  }
+
+  private pickPerk(index: number): void {
+    const perk = this.perkOffer[index];
+    if (this.state !== 'levelup' || !perk) return;
+    this.progression.choose(perk);
+    if (this.progression.pendingPicks > 0) this.showPerkOffer();
+    else this.nextLevel();
+  }
+
   private win(): void {
+    const lines: XpLine[] = [
+      { label: `Floor ${this.levelIndex + 1} cleared`, xp: 60 + 15 * this.levelIndex },
+      { label: `Bladder to spare (${Math.round((1 - this.bladder.level) * 100)}%)`, xp: Math.round((1 - this.bladder.level) * 100) },
+    ];
+    if (!this.spotted) lines.push({ label: 'Never spotted', xp: 40 });
+    const total = lines.reduce((sum, l) => sum + l.xp, 0);
+    this.reward = { lines, total };
+    this.progression.addXp(total);
+    this.refreshProgress();
     this.state = 'winning';
     this.transition = 0;
     this.fadeColor.copy(FADE_WIN);

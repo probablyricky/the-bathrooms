@@ -117,6 +117,117 @@ body {
   }
 }
 
+.hud-xp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.meter.xp {
+  width: 140px;
+  height: 8px;
+  border-width: 2px;
+}
+
+.meter.xp .fill {
+  background: #6ab0ff;
+}
+
+.hud-inventory {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.inv-slot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 3px;
+}
+
+.inv-slot.empty {
+  opacity: 0.35;
+}
+
+.inv-key {
+  opacity: 0.7;
+}
+
+.inv-count {
+  min-width: 26px;
+}
+
+.perk-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.perk-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 12px 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: rgba(40, 34, 10, 0.9);
+  border: 3px solid #6a5a20;
+  box-shadow: 3px 3px 0 #000;
+  cursor: pointer;
+}
+
+.perk-card:hover {
+  border-color: #ffe37a;
+  background: rgba(70, 60, 16, 0.95);
+}
+
+.perk-name {
+  color: #ffe37a;
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+.perk-desc {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.perk-rank {
+  margin-top: 8px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.overlay.levelup .overlay-inner {
+  max-width: 760px;
+}
+
+.overlay.levelup h1 {
+  color: #6ab0ff;
+}
+
+.xp-lines {
+  margin: 10px auto 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.xp-lines td {
+  padding: 1px 10px;
+}
+
+.xp-lines td:last-child {
+  color: #6ab0ff;
+  text-align: right;
+}
+
 .hud-toast {
   position: absolute;
   top: 22%;

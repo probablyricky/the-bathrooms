@@ -83,6 +83,8 @@ export interface LevelDef {
   lightDensity: number;
   /** Multiplier on the optimal path time to get the bladder timer. */
   bladderSlack: number;
+  /** Item pickups lying around the floor. */
+  pickups: number;
   creatures: CreatureSpawn[];
 }
 
@@ -95,6 +97,7 @@ export const LEVELS: LevelDef[] = [
     loopChance: 0.08,
     lightDensity: 0.5,
     bladderSlack: 2.4,
+    pickups: 4,
     creatures: [{ type: 'smiler', count: 1 }],
   },
   {
@@ -105,6 +108,7 @@ export const LEVELS: LevelDef[] = [
     loopChance: 0.1,
     lightDensity: 0.45,
     bladderSlack: 2.1,
+    pickups: 5,
     creatures: [{ type: 'smiler', count: 2 }],
   },
   {
@@ -115,6 +119,7 @@ export const LEVELS: LevelDef[] = [
     loopChance: 0.12,
     lightDensity: 0.4,
     bladderSlack: 1.9,
+    pickups: 6,
     creatures: [
       { type: 'smiler', count: 2 },
       { type: 'hound', count: 1 },
@@ -128,6 +133,7 @@ export const LEVELS: LevelDef[] = [
     loopChance: 0.12,
     lightDensity: 0.35,
     bladderSlack: 1.8,
+    pickups: 7,
     creatures: [
       { type: 'smiler', count: 3 },
       { type: 'hound', count: 2 },
@@ -148,6 +154,7 @@ export function getLevelDef(index: number): LevelDef {
     loopChance: 0.14,
     lightDensity: Math.max(0.2, 0.35 - extra * 0.03),
     bladderSlack: Math.max(1.5, 1.8 - extra * 0.05),
+    pickups: 7 + extra,
     creatures: [
       { type: 'smiler', count: 3 + Math.floor(extra / 2) },
       { type: 'hound', count: 2 + Math.floor(extra / 2) },

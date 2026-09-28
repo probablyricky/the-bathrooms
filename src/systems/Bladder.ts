@@ -12,8 +12,8 @@ export class Bladder {
     this.rate = (1 - BLADDER.startLevel) / Math.max(1, secondsToFull);
   }
 
-  update(dt: number, sprinting: boolean): void {
-    const mult = sprinting ? PLAYER.sprintBladderMultiplier : 1;
+  update(dt: number, sprinting: boolean, rateMultiplier = 1): void {
+    const mult = (sprinting ? PLAYER.sprintBladderMultiplier : 1) * rateMultiplier;
     this.level = clamp(this.level + this.rate * mult * dt, 0, 1);
   }
 

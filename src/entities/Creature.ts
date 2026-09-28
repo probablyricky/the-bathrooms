@@ -14,6 +14,8 @@ export interface CreatureContext {
   rng: Rng;
   playerPosition: THREE.Vector3;
   playerNoise: number;
+  /** Multiplier on hearing range for the current noise (stealth perks). */
+  noiseScale: number;
   /** BFS distance field from the player's cell (refreshed by the game). */
   playerField: Int32Array;
 }
@@ -75,7 +77,7 @@ export class Creature {
           : ctx.playerNoise === 1
             ? this.def.hearingRange / 3
             : 0;
-    const hears = dist < hearRange;
+    const hears = dist < hearRange * ctx.noiseScale;
 
     if (sees) {
       this.state = 'chase';

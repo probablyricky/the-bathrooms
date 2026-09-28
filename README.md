@@ -23,7 +23,16 @@ npm run build    # static build in dist/, host anywhere
 | Mouse (click to lock) / arrow left/right | look / turn |
 | Shift | sprint (fills the bladder faster) |
 | F | fart boost: short burst of speed, but builds gut pressure. Chain them and you poop your pants. Farts are loud. |
+| 1 / 2 / 3 | use Energy Drink / Antacid / Almond Water (Adult Diapers work automatically) |
 | P / Esc | pause |
+
+## RPG layer
+
+- **XP** is earned on each clear: a floor bonus, bladder left to spare, and a bonus for never being spotted.
+- **Level-ups** offer a choice of three perks (Iron Bladder, Marathoner, Steel Gut, Silent But Deadly,
+  Sneaky Shoes, Quick Feet, Scavenger). XP, level, and perks last the whole run.
+- **Items** lie around each floor, mostly in dead ends. Your inventory carries between floors; on a
+  retry it's restored to what you had when you started that floor.
 
 ## Layout
 
@@ -31,11 +40,12 @@ npm run build    # static build in dist/, host anywhere
 src/
   config.ts            tunables + LEVELS table (getLevelDef escalates past the list)
   core/                Game state machine, Input, OverShoulderCamera
-  world/               Grid, MazeGenerator, Level (geometry, lights, toilet), props
+  world/               Grid, MazeGenerator, Level (geometry, lights, toilet), Pickups, props
   entities/            Player, Creature AI, creatureTypes registry, low-poly models
   render/              PS1Renderer post pass, psxMaterial shader patch, textures
   systems/Bladder.ts   the timer
   systems/Gut.ts       fart boost + gut pressure
+  rpg/                 Progression (XP/levels), perks registry, items registry, Inventory, Stats
   audio/AudioSystem.ts procedural WebAudio
   ui/HUD.ts            HUD + overlays
 ```
@@ -47,5 +57,7 @@ src/
 - **New creature**: add a `CreatureDef` to `CREATURE_TYPES` in
   `src/entities/creatureTypes.ts` with its stats and a model builder, then reference
   its id from a level's `creatures` list.
+- **New perk**: add a `PerkDef` to `PERKS` in `src/rpg/perks.ts`; it modifies `PlayerStats`.
+- **New item**: add an entry to `ITEMS` in `src/rpg/items.ts` (effect, hotkey, spawn weight, model).
 - **New texture / look**: add a generator in `src/render/textures.ts`; PS1 feel is
   controlled by `RENDER` in `src/config.ts`.

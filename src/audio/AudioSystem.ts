@@ -145,6 +145,26 @@ export class AudioSystem {
     this.noiseBurst({ freq: 240, q: 0.9, gain: 0.1 * size, duration: dur * 0.8 });
   }
 
+  /** Short square-wave arpeggio for UI feedback. */
+  blip(kind: 'pickup' | 'use' | 'levelup'): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const notes = kind === 'pickup' ? [660, 990] : kind === 'use' ? [440, 330] : [523, 659, 784, 1046];
+    const step = kind === 'levelup' ? 0.1 : 0.06;
+    notes.forEach((freq, i) => {
+      const t = ctx.currentTime + i * step;
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + step * 1.6);
+      o.connect(g).connect(this.master);
+      o.start(t);
+      o.stop(t + step * 1.7);
+    });
+  }
+
   /** Pooped your pants. */
   squelch(): void {
     this.fart(2.2);

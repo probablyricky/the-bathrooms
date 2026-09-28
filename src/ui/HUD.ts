@@ -7,11 +7,24 @@ export interface HudFrame {
   elapsed: number;
 }
 
+export interface InventorySlot {
+  keyLabel: string;
+  name: string;
+  count: number;
+  color: string;
+}
+
+export interface PerkCard {
+  name: string;
+  description: string;
+  rankLabel: string;
+}
+
 export interface OverlayContent {
   title: string;
   body: string;
   hint: string;
-  variant?: 'title' | 'pause' | 'win' | 'lose';
+  variant?: 'title' | 'pause' | 'win' | 'lose' | 'levelup';
 }
 
 const formatTime = (s: number): string => {
@@ -28,6 +41,9 @@ export class HUD {
   private staminaFill: HTMLElement;
   private gutFill: HTMLElement;
   private levelLabel: HTMLElement;
+  private xpLevel: HTMLElement;
+  private xpFill: HTMLElement;
+  private inventory: HTMLElement;
   private timer: HTMLElement;
   private toast: HTMLElement;
   private toastTimer = 0;
@@ -39,7 +55,14 @@ export class HUD {
   constructor(parent: HTMLElement) {
     this.hud = el('div', 'hud');
     this.hud.innerHTML = `
-      <div class="hud-top"><span class="hud-level"></span><span class="hud-timer"></span></div>
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="hud-level"></div>
+          <div class="hud-xp">LV <span class="xp-level"></span><div class="meter xp"><div class="fill"></div></div></div>
+        </div>
+        <span class="hud-timer"></span>
+      </div>
+      <div class="hud-inventory"></div>
       <div class="hud-meters">
         <div class="meter-label">BLADDER <span class="bladder-pct"></span></div>
         <div class="meter bladder"><div class="fill"></div></div>
@@ -55,6 +78,9 @@ export class HUD {
     this.staminaFill = q(this.hud, '.stamina .fill');
     this.gutFill = q(this.hud, '.gut .fill');
     this.levelLabel = q(this.hud, '.hud-level');
+    this.xpLevel = q(this.hud, '.xp-level');
+    this.xpFill = q(this.hud, '.xp .fill');
+    this.inventory = q(this.hud, '.hud-inventory');
     this.timer = q(this.hud, '.hud-timer');
     this.toast = q(this.hud, '.hud-toast');
 
@@ -72,6 +98,50 @@ export class HUD {
 
   setLevel(index: number, name: string): void {
     this.levelLabel.textContent = `LEVEL ${index + 1} — ${name.toUpperCase()}`;
+  }
+
+  setProgress(level: number, xp: number, xpToNext: number): void {
+    this.xpLevel.textContent = String(level);
+    this.xpFill.style.width = `${Math.round((xp / xpToNext) * 100)}%`;
+  }
+
+  setInventory(slots: readonly InventorySlot[]): void {
+    this.inventory.replaceChildren(
+      ...slots.map((s) => {
+        const row = el('div', `inv-slot${s.count > 0 ? '' : ' empty'}`);
+        const key = el('span', 'inv-key');
+        key.textContent = `[${s.keyLabel}]`;
+        const name = el('span', 'inv-name');
+        name.textContent = s.name.toUpperCase();
+        name.style.color = s.color;
+        const count = el('span', 'inv-count');
+        count.textContent = `x${s.count}`;
+        row.append(key, name, count);
+        return row;
+      }),
+    );
+  }
+
+  /** Level-up screen: clickable perk cards (also selectable with 1-3 by the caller). */
+  showPerkChoice(title: string, intro: string, cards: readonly PerkCard[], onPick: (index: number) => void): void {
+    this.showOverlay({ title, body: `<p>${intro}</p>`, hint: 'CLICK A PERK OR PRESS 1-3', variant: 'levelup' });
+    const row = el('div', 'perk-row');
+    cards.forEach((c, i) => {
+      const card = el('button', 'perk-card');
+      const head = el('div', 'perk-name');
+      head.textContent = `${i + 1}. ${c.name}`;
+      const desc = el('div', 'perk-desc');
+      desc.textContent = c.description;
+      const rank = el('div', 'perk-rank');
+      rank.textContent = c.rankLabel;
+      card.append(head, desc, rank);
+      card.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onPick(i);
+      });
+      row.appendChild(card);
+    });
+    this.overlayBody.appendChild(row);
   }
 
   showToast(text: string, seconds = 3): void {

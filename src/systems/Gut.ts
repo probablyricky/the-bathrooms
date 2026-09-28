@@ -14,13 +14,17 @@ export class Gut {
   }
 
   /** Returns true if a fart happened. */
-  tryFart(): boolean {
+  tryFart(pressureMultiplier = 1): boolean {
     if (this.cooldown > 0 || this.blown) return false;
-    const cost = GUT.fartPressure * (this.boosting ? GUT.chainPenalty : 1);
+    const cost = GUT.fartPressure * pressureMultiplier * (this.boosting ? GUT.chainPenalty : 1);
     this.pressure = clamp(this.pressure + cost, 0, 1);
     this.boost = GUT.boostSeconds;
     this.cooldown = GUT.cooldownSeconds;
     return true;
+  }
+
+  relieve(amount: number): void {
+    this.pressure = Math.max(0, this.pressure - amount);
   }
 
   update(dt: number): void {
