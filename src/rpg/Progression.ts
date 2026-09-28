@@ -63,8 +63,9 @@ export class Progression {
     this.pendingPicks = Math.max(0, this.pendingPicks - 1);
   }
 
-  stats(): PlayerStats {
-    const s = baseStats();
+  /** Perks applied on top of `base` (class, upgrades, and curses). */
+  stats(base: PlayerStats = baseStats()): PlayerStats {
+    const s = { ...base };
     for (const perk of PERKS) for (let i = 0; i < this.rank(perk); i++) perk.apply(s);
     return s;
   }

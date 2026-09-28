@@ -5,11 +5,28 @@ interface SaveState {
   shrines: number;
   trueEnding: boolean;
   bestFloor: number;
+  toiletPaper: number;
+  upgrades: Record<string, number>;
+  classes: string[];
+  selectedClass: string;
+  bestScore: number;
 }
 
 function blank(): SaveState {
-  return { toilets: [], shrines: 0, trueEnding: false, bestFloor: 0 };
+  return {
+    toilets: [],
+    shrines: 0,
+    trueEnding: false,
+    bestFloor: 0,
+    toiletPaper: 0,
+    upgrades: {},
+    classes: [],
+    selectedClass: '',
+    bestScore: 0,
+  };
 }
+
+const strings = (v: unknown[]): string[] => v.filter((t): t is string => typeof t === 'string');
 
 function parse(raw: string | null): SaveState {
   if (!raw) return blank();
@@ -17,10 +34,17 @@ function parse(raw: string | null): SaveState {
     const v: unknown = JSON.parse(raw);
     if (typeof v !== 'object' || v === null) return blank();
     const s = blank();
-    if ('toilets' in v && Array.isArray(v.toilets)) s.toilets = v.toilets.filter((t): t is string => typeof t === 'string');
+    if ('toilets' in v && Array.isArray(v.toilets)) s.toilets = strings(v.toilets);
     if ('shrines' in v && typeof v.shrines === 'number') s.shrines = v.shrines;
     if ('trueEnding' in v && typeof v.trueEnding === 'boolean') s.trueEnding = v.trueEnding;
     if ('bestFloor' in v && typeof v.bestFloor === 'number') s.bestFloor = v.bestFloor;
+    if ('toiletPaper' in v && typeof v.toiletPaper === 'number') s.toiletPaper = Math.max(0, v.toiletPaper);
+    if ('upgrades' in v && typeof v.upgrades === 'object' && v.upgrades !== null) {
+      for (const [id, rank] of Object.entries(v.upgrades)) if (typeof rank === 'number') s.upgrades[id] = rank;
+    }
+    if ('classes' in v && Array.isArray(v.classes)) s.classes = strings(v.classes);
+    if ('selectedClass' in v && typeof v.selectedClass === 'string') s.selectedClass = v.selectedClass;
+    if ('bestScore' in v && typeof v.bestScore === 'number') s.bestScore = v.bestScore;
     return s;
   } catch {
     return blank();
@@ -80,6 +104,61 @@ export class SaveData {
   recordFloor(floor: number): void {
     if (floor <= this.state.bestFloor) return;
     this.state.bestFloor = floor;
+    this.write();
+  }
+
+  get toiletPaper(): number {
+    return this.state.toiletPaper;
+  }
+
+  addToiletPaper(amount: number): void {
+    this.state.toiletPaper += amount;
+    this.write();
+  }
+
+  /** Returns false (and spends nothing) if there isn't enough toilet paper. */
+  spend(amount: number): boolean {
+    if (this.state.toiletPaper < amount) return false;
+    this.state.toiletPaper -= amount;
+    this.write();
+    return true;
+  }
+
+  upgradeRank(id: string): number {
+    return this.state.upgrades[id] ?? 0;
+  }
+
+  raiseUpgrade(id: string): void {
+    this.state.upgrades[id] = this.upgradeRank(id) + 1;
+    this.write();
+  }
+
+  hasClass(id: string): boolean {
+    return this.state.classes.includes(id);
+  }
+
+  unlockClass(id: string): void {
+    if (this.hasClass(id)) return;
+    this.state.classes.push(id);
+    this.write();
+  }
+
+  get selectedClass(): string {
+    return this.state.selectedClass;
+  }
+
+  selectClass(id: string): void {
+    this.state.selectedClass = id;
+    this.write();
+  }
+
+  get bestScore(): number {
+    return this.state.bestScore;
+  }
+
+  recordScore(score: number): void {
+    if (score <= this.state.bestScore) return;
+    this.state.bestScore = score;
     this.write();
   }
 

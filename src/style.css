@@ -404,3 +404,80 @@ body {
 .codex tr.locked td {
   color: #7a7258;
 }
+
+.overlay.menu .overlay-inner {
+  max-width: 900px;
+  padding: 20px 28px;
+}
+
+.overlay.menu h1 {
+  font-size: 44px;
+}
+
+.overlay.menu .perk-row {
+  margin-top: 6px;
+}
+
+.overlay.menu .perk-card {
+  padding: 8px;
+}
+
+.overlay.menu .perk-desc {
+  font-size: 12px;
+}
+
+.menu-heading {
+  margin-top: 14px;
+  text-align: left;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #d8c890;
+}
+
+.perk-card.selected {
+  border-color: #ffe37a;
+  background: rgba(96, 80, 16, 0.95);
+}
+
+.perk-card.selected .perk-rank {
+  color: #ffe37a;
+  opacity: 1;
+}
+
+.perk-card.locked,
+.perk-card.maxed {
+  opacity: 0.55;
+}
+
+.menu-start {
+  margin-top: 18px;
+  padding: 10px 28px;
+  font: inherit;
+  font-size: 20px;
+  font-weight: bold;
+  letter-spacing: 3px;
+  color: #1a1400;
+  background: #ffe37a;
+  border: 3px solid #000;
+  box-shadow: 3px 3px 0 #000;
+  cursor: pointer;
+}
+
+.menu-start:hover {
+  background: #fff0a8;
+}
+
+.tp-line {
+  color: #f4f0e0;
+  font-weight: bold;
+}
+
+.grade-line {
+  font-size: 20px;
+  letter-spacing: 2px;
+}
+
+.grade-line b {
+  font-size: 30px;
+  color: #ffe37a;
+}

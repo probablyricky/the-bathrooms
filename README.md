@@ -25,6 +25,7 @@ npm run build    # static build in dist/, host anywhere
 | F | fart boost: short burst of speed, but builds gut pressure. Chain them and you shit yourself. Farts are loud. |
 | 1 / 2 / 3 | use Energy Drink / Antacid / Almond Water (Adult Diapers work automatically) |
 | P / Esc | pause |
+| B (paused / after an accident) | quit to the Break Room |
 
 ## Lore
 
@@ -77,3 +78,14 @@ Progress below is saved in the browser (localStorage) and survives between runs.
 - **Toilet Codex** — each floor's goal is one of several thrones (Porcelain, Golden Throne of Urinos, squat pit, urinal trough, porta-potty, janitor's bucket...). Using one for the first time adds it to the Codex. Press **C** on the title screen to view it. Add new ones in `src/world/toiletTypes.ts`.
 - **Golden Door shrines** — some floors hide a dead end behind a wall you can walk straight through (look for wallpaper that glows a little more golden). Inside: a scripture page, sanctuary from creatures, and a bargain with the idol of Urinos (`src/rpg/shrine.ts`). Chance per floor is `SECRETS.shrineChance` in `src/config.ts`.
 - **The Final Verse** — read all 10 scripture pages in one run and the next toilet leads to a hidden floor, *The Twin Thrones* (`SECRET_FLOOR`), with the true ending.
+
+## Break Room, classes & curses
+
+Clicking the title opens **the Break Room**, the only screen between runs:
+
+- **Toilet paper** is earned on every cleared floor (more for better grades and deeper floors) and is kept even when you lose.
+- **Pilgrim** — pick a class. Office Worker is free; the Intern, Janitor and Prophet are unlocked with toilet paper (`src/meta/classes.ts`).
+- **Upgrades** — small permanent buffs bought with toilet paper (`src/meta/upgrades.ts`).
+- **Curses** — optional handicaps; each active one adds +50% score and toilet paper (`src/meta/curses.ts`).
+
+Each cleared floor gets a letter grade (S–D) from bladder left and stealth, scaled by depth and curses (`src/meta/score.ts`). The best run score is shown on the title screen.

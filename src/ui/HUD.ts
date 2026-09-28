@@ -20,11 +20,24 @@ export interface PerkCard {
   rankLabel: string;
 }
 
+export interface MenuCard {
+  name: string;
+  description: string;
+  label: string;
+  tone: 'normal' | 'selected' | 'locked' | 'maxed';
+  onClick: () => void;
+}
+
+export interface MenuSection {
+  heading: string;
+  cards: readonly MenuCard[];
+}
+
 export interface OverlayContent {
   title: string;
   body: string;
   hint: string;
-  variant?: 'title' | 'pause' | 'win' | 'lose' | 'levelup';
+  variant?: 'title' | 'pause' | 'win' | 'lose' | 'levelup' | 'menu';
 }
 
 const formatTime = (s: number): string => {
@@ -152,6 +165,39 @@ export class HUD {
       row.appendChild(card);
     });
     this.overlayBody.appendChild(row);
+  }
+
+  /** Menu screen made of clickable card rows plus a start button. */
+  showMenu(title: string, intro: string, sections: readonly MenuSection[], startLabel: string, onStart: () => void, hint: string): void {
+    this.showOverlay({ title, body: intro, hint, variant: 'menu' });
+    for (const section of sections) {
+      const heading = el('div', 'menu-heading');
+      heading.textContent = section.heading;
+      const row = el('div', 'perk-row');
+      for (const c of section.cards) {
+        const card = el('button', `perk-card ${c.tone}`);
+        const head = el('div', 'perk-name');
+        head.textContent = c.name;
+        const desc = el('div', 'perk-desc');
+        desc.textContent = c.description;
+        const label = el('div', 'perk-rank');
+        label.textContent = c.label;
+        card.append(head, desc, label);
+        card.addEventListener('click', (e) => {
+          e.stopPropagation();
+          c.onClick();
+        });
+        row.appendChild(card);
+      }
+      this.overlayBody.append(heading, row);
+    }
+    const start = el('button', 'menu-start');
+    start.textContent = startLabel;
+    start.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onStart();
+    });
+    this.overlayBody.appendChild(start);
   }
 
   showScripture(title: string, text: string, seconds = 9): void {

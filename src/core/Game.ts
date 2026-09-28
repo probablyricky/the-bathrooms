@@ -20,13 +20,17 @@ import {
   TRUE_ENDING,
   WIN_LORE,
 } from '../lore/lore';
+import { CLASSES, type ClassDef } from '../meta/classes';
+import { CURSES, curseMultiplier } from '../meta/curses';
 import { SaveData } from '../meta/SaveData';
+import { scoreFloor, type FloorScore } from '../meta/score';
+import { UPGRADES } from '../meta/upgrades';
 import { Inventory, type InventorySnapshot } from '../rpg/Inventory';
 import { ITEMS, ITEM_LIST } from '../rpg/items';
 import type { PerkDef } from '../rpg/perks';
 import { Progression, type XpLine } from '../rpg/Progression';
 import { SHRINE_OFFERS } from '../rpg/shrine';
-import { baseStats } from '../rpg/Stats';
+import { baseStats, type PlayerStats } from '../rpg/Stats';
 import { createTextures, type TextureLibrary } from '../render/textures';
 import { Bladder } from '../systems/Bladder';
 import { Gut } from '../systems/Gut';
@@ -50,7 +54,8 @@ type GameState =
   | 'lost'
   | 'shrine'
   | 'ending'
-  | 'codex';
+  | 'codex'
+  | 'breakroom';
 type LossReason = 'accident' | 'caught' | 'pooped';
 
 const WIN_DISTANCE = 1.2;
@@ -96,7 +101,17 @@ export class Game {
   private levelStartInventory: InventorySnapshot = new Map();
   private pickups: Pickups | null = null;
   private perkOffer: PerkDef[] = [];
-  private reward: { lines: XpLine[]; total: number; newToilet: ToiletDef | null } = { lines: [], total: 0, newToilet: null };
+  private reward: { lines: XpLine[]; total: number; newToilet: ToiletDef | null; floor: FloorScore | null } = {
+    lines: [],
+    total: 0,
+    newToilet: null,
+    floor: null,
+  };
+  private runBase: PlayerStats = baseStats();
+  private activeCurses = new Set<string>();
+  private runScore = 0;
+  private menuNote = '';
+  private fog = new THREE.Fog(RENDER.fogColor, RENDER.fogNear, RENDER.fogFar);
   private save = new SaveData();
   private onSecretFloor = false;
   private secretFloorDone = false;
@@ -136,7 +151,7 @@ export class Game {
     this.textures = createTextures();
 
     this.scene.background = new THREE.Color(RENDER.fogColor);
-    this.scene.fog = new THREE.Fog(RENDER.fogColor, RENDER.fogNear, RENDER.fogFar);
+    this.scene.fog = this.fog;
     this.scene.add(new THREE.AmbientLight(0xfff0c8, 1.1));
     this.scene.add(new THREE.HemisphereLight(0xfff4d0, 0x5a4a28, 1.6));
     this.scene.add(this.player.object);
@@ -150,7 +165,9 @@ export class Game {
       else this.advance();
     });
     window.addEventListener('keydown', (e) => {
-      if ((e.code === 'Enter' || e.code === 'Space') && this.state !== 'playing') this.advance();
+      if ((e.code === 'Enter' || e.code === 'Space') && this.state === 'breakroom') this.startRun();
+      else if ((e.code === 'Enter' || e.code === 'Space') && this.state !== 'playing') this.advance();
+      if (e.code === 'KeyB' && (this.state === 'lost' || this.state === 'paused')) this.showBreakRoom();
       const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
       if (digit >= 0 && this.state === 'levelup') this.pickPerk(digit);
       if (digit >= 0 && this.state === 'shrine') this.pickShrine(digit);
@@ -173,7 +190,7 @@ export class Game {
   private showTitle(): void {
     this.state = 'title';
     const s = this.save;
-    const summary = `<p class="codex-line">CODEX ${s.toiletCount}/${TOILET_LIST.length} THRONES · ${s.shrines} SHRINES FOUND · ${s.trueEnding ? 'THE HOLDER' : '???'}</p>`;
+    const summary = `<p class="codex-line">CODEX ${s.toiletCount}/${TOILET_LIST.length} THRONES · ${s.shrines} SHRINES FOUND · ${s.trueEnding ? 'THE HOLDER' : '???'}<br/>${s.toiletPaper} TOILET PAPER · BEST RUN ${s.bestScore}</p>`;
     this.hud.showOverlay({ title: 'HOLD IT', body: TITLE_BODY + summary, hint: 'CLICK TO START · PRESS C FOR THE CODEX', variant: 'title' });
   }
 
@@ -203,15 +220,7 @@ export class Game {
     switch (this.state) {
       case 'title':
         this.audio.init();
-        this.runSeed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
-        this.levelIndex = 0;
-        this.attempt = 0;
-        this.progression.reset();
-        this.inventory.clear();
-        this.pagesRead = 0;
-        this.onSecretFloor = false;
-        this.secretFloorDone = false;
-        this.beginLevel();
+        this.showBreakRoom();
         break;
       case 'codex':
         this.showTitle();
@@ -236,6 +245,136 @@ export class Game {
       default:
         break;
     }
+  }
+
+  private selectedClass(): ClassDef {
+    const id = this.save.selectedClass;
+    return CLASSES.find((c) => c.id === id && this.classOwned(c)) ?? CLASSES[0];
+  }
+
+  private classOwned(c: ClassDef): boolean {
+    return c.cost === 0 || this.save.hasClass(c.id);
+  }
+
+  /** Between-run screen: pick a class, buy upgrades with toilet paper, and opt into curses. */
+  private showBreakRoom(): void {
+    this.state = 'breakroom';
+    this.input.releaseLock();
+    this.hud.setHudVisible(false);
+    this.fog.near = RENDER.fogNear;
+    this.fog.far = RENDER.fogFar;
+    const s = this.save;
+    const chosen = this.selectedClass();
+    const mult = curseMultiplier(this.activeCurses);
+    const redraw = (note = ''): void => {
+      this.menuNote = note;
+      this.showBreakRoom();
+    };
+    const note = this.menuNote ? `<p class="lore">${this.menuNote}</p>` : '';
+    this.menuNote = '';
+    this.hud.showMenu(
+      'THE BREAK ROOM',
+      `<p>A flickering fluorescent light, a vending machine, a mop bucket. Spend your toilet paper and pick your poison.</p>
+       <p class="tp-line">TOILET PAPER: ${s.toiletPaper} · SCORE MULTIPLIER: x${mult.toFixed(1)} · BEST RUN: ${s.bestScore}</p>${note}`,
+      [
+        {
+          heading: 'PILGRIM',
+          cards: CLASSES.map((c) => {
+            const owned = this.classOwned(c);
+            return {
+              name: c.name,
+              description: c.description,
+              label: c === chosen ? 'SELECTED' : owned ? 'CLICK TO PICK' : `UNLOCK: ${c.cost} TP`,
+              tone: c === chosen ? 'selected' : owned ? 'normal' : 'locked',
+              onClick: () => {
+                if (!owned) {
+                  if (!s.spend(c.cost)) return redraw(`Not enough toilet paper for ${c.name}.`);
+                  s.unlockClass(c.id);
+                }
+                s.selectClass(c.id);
+                redraw();
+              },
+            };
+          }),
+        },
+        {
+          heading: 'UPGRADES (PERMANENT)',
+          cards: UPGRADES.map((u) => {
+            const rank = s.upgradeRank(u.id);
+            const cost = u.costs[rank];
+            return {
+              name: u.name,
+              description: u.description,
+              label: cost === undefined ? `MAXED ${rank}/${u.costs.length}` : `RANK ${rank}/${u.costs.length} · BUY: ${cost} TP`,
+              tone: cost === undefined ? 'maxed' : rank > 0 ? 'selected' : 'normal',
+              onClick: () => {
+                if (cost === undefined) return;
+                if (!s.spend(cost)) return redraw(`Not enough toilet paper for ${u.name}.`);
+                s.raiseUpgrade(u.id);
+                redraw();
+              },
+            };
+          }),
+        },
+        {
+          heading: 'CURSES (OPTIONAL: EACH ONE +50% SCORE AND TOILET PAPER)',
+          cards: CURSES.map((c) => {
+            const on = this.activeCurses.has(c.id);
+            return {
+              name: c.name,
+              description: c.description,
+              label: on ? 'ACTIVE' : 'OFF',
+              tone: on ? 'selected' : 'normal',
+              onClick: () => {
+                if (on) this.activeCurses.delete(c.id);
+                else this.activeCurses.add(c.id);
+                redraw();
+              },
+            };
+          }),
+        },
+      ],
+      'START RUN',
+      () => this.startRun(),
+      'PRESS ENTER TO START',
+    );
+  }
+
+  private startRun(): void {
+    if (this.state !== 'breakroom') return;
+    const cls = this.selectedClass();
+    const base = baseStats();
+    cls.apply(base);
+    this.inventory.clear();
+    for (const [id, n] of Object.entries(cls.startItems)) {
+      const item = ITEM_LIST.find((d) => d.id === id);
+      if (item && n) this.inventory.add(item.id, n);
+    }
+    for (const u of UPGRADES) {
+      const rank = this.save.upgradeRank(u.id);
+      for (let i = 0; i < rank; i++) {
+        u.apply(base);
+        if (u.startItem) this.inventory.add(u.startItem);
+      }
+    }
+    let fogScale = 1;
+    for (const c of CURSES) {
+      if (!this.activeCurses.has(c.id)) continue;
+      c.apply(base);
+      fogScale *= c.fogScale;
+    }
+    this.runBase = base;
+    this.fog.near = RENDER.fogNear * fogScale;
+    this.fog.far = RENDER.fogFar * fogScale;
+    this.runSeed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
+    this.levelIndex = 0;
+    this.attempt = 0;
+    this.runScore = 0;
+    this.progression.reset();
+    this.pagesRead = 0;
+    this.onSecretFloor = false;
+    this.secretFloorDone = false;
+    this.beginLevel();
   }
 
   /** After a clear: into the hidden Twin Thrones floor if every verse was read, otherwise one floor deeper. */
@@ -291,7 +430,7 @@ export class Game {
     this.rng = new Rng(seed ^ 0x9e3779b9);
     this.scene.add(level.group);
 
-    this.stats = this.progression.stats();
+    this.stats = this.progression.stats(this.runBase);
     this.player.stats = this.stats;
     this.player.reset(level.spawn, level.spawnYaw);
     this.player.setVisible(true);
@@ -337,7 +476,7 @@ export class Game {
   private pause(): void {
     if (this.state !== 'playing') return;
     this.state = 'paused';
-    this.hud.showOverlay({ title: 'PAUSED', body: '<p>Clench. Your bladder is not paused.</p>', hint: 'CLICK TO RESUME', variant: 'pause' });
+    this.hud.showOverlay({ title: 'PAUSED', body: '<p>Clench. Your bladder is not paused.</p>', hint: 'CLICK TO RESUME · PRESS B TO QUIT TO THE BREAK ROOM', variant: 'pause' });
   }
 
   private resume(): void {
@@ -362,6 +501,7 @@ export class Game {
 
     switch (this.state) {
       case 'title':
+      case 'breakroom':
         this.rig.yaw += dt * 0.12;
         this.rig.update(dt, this.player.position, level.grid, false, 0);
         break;
@@ -533,7 +673,7 @@ export class Game {
       });
     } else {
       this.state = 'lost';
-      this.hud.showOverlay({ ...this.lossText(), hint: 'CLICK TO TRY AGAIN', variant: 'lose' });
+      this.hud.showOverlay({ ...this.lossText(), hint: 'CLICK TO TRY AGAIN · PRESS B TO QUIT TO THE BREAK ROOM', variant: 'lose' });
     }
   }
 
@@ -627,7 +767,11 @@ export class Game {
     const status = p.pendingPicks > 0 ? '<p><em>LEVEL UP!</em></p>' : `<p>LV ${p.level} — ${p.xp}/${p.xpToNext} XP</p>`;
     const t = this.reward.newToilet;
     const codex = t ? `<p class="codex-new">NEW CODEX ENTRY: <b>${t.name}</b><br/>${t.lore}</p>` : '';
-    return `${codex}<table class="xp-lines">${rows}<tr><td>Total</td><td>+${this.reward.total} XP</td></tr></table>${status}`;
+    const f = this.reward.floor;
+    const grade = f
+      ? `<p class="grade-line">GRADE <b>${f.grade}</b> · SCORE ${f.score} · +${f.toiletPaper} TOILET PAPER</p><p>RUN SCORE ${this.runScore} · ${this.save.toiletPaper} TP IN THE BREAK ROOM</p>`
+      : '';
+    return `${grade}${codex}<table class="xp-lines">${rows}<tr><td>Total</td><td>+${this.reward.total} XP</td></tr></table>${status}`;
   }
 
   private openShrine(): void {
@@ -655,7 +799,7 @@ export class Game {
       gut: this.gut,
       rng: this.rng,
     });
-    this.stats = this.progression.stats();
+    this.stats = this.progression.stats(this.runBase);
     this.player.stats = this.stats;
     this.refreshInventory();
     this.refreshProgress();
@@ -709,7 +853,17 @@ export class Game {
     const toilet = this.level?.toiletType;
     const newToilet = toilet && this.save.unlockToilet(toilet.id) ? toilet : null;
     this.save.recordFloor(this.levelIndex + 1);
-    this.reward = { lines, total, newToilet };
+    const floor = scoreFloor({
+      floorIndex: this.levelIndex,
+      bladder: this.bladder.level,
+      spotted: this.spotted,
+      multiplier: curseMultiplier(this.activeCurses),
+      secret: this.onSecretFloor,
+    });
+    this.runScore += floor.score;
+    this.save.addToiletPaper(floor.toiletPaper);
+    this.save.recordScore(this.runScore);
+    this.reward = { lines, total, newToilet, floor };
     this.progression.addXp(total);
     this.refreshProgress();
     this.state = 'winning';
