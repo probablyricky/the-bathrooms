@@ -66,7 +66,7 @@ const FADE_WIN = new THREE.Color(1, 1, 1);
 const FADE_POOPED = new THREE.Color(0.36, 0.22, 0.07);
 
 const TITLE_BODY = `${TITLE_LORE}
-  <p>You no-clipped out of reality into the endless piss-yellow halls.<br/>
+  <p>You no-clipped out of reality into THE BATHROOMS: endless piss-yellow halls and not one working toilet in sight.<br/>
   Worse: you have to take the <em>biggest</em> leak of your life, and your ass is rumbling.</p>
   <p>Find the shitter before you piss yourself. Follow the <b>WC</b> arrows
   and the drip of running water. Don't let <i>them</i> catch you with your pants down.</p>

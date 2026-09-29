@@ -17,7 +17,7 @@ export const TITLE_LORE = `
   <p class="lore">Before the first toilet, there were the Two:
   <b class="piss">${GODS.piss.name}</b>, ${GODS.piss.title}, and
   <b class="shit">${GODS.shit.name}</b>, ${GODS.shit.title}.
-  They built these endless halls as their temple. The walls are stained in His color.
+  They built these endless halls as their temple: THE BATHROOMS. The walls are stained in His color.
   The carpet is damp with Hers.</p>`;
 
 /** Shown when a floor starts. Floors past the end of the list use `floorLore`'s fallback. */
@@ -41,7 +41,7 @@ export interface ScripturePage {
 export const SCRIPTURE: readonly ScripturePage[] = [
   {
     title: 'THE BOOK OF HOLDING, I:1',
-    text: 'In the beginning the Two were one, a single swollen god who could not find a toilet. And so it burst, and so the Backrooms were made.',
+    text: 'In the beginning the Two were one, a single swollen god who could not find a toilet. And so it burst, and so the Bathrooms were made.',
   },
   {
     title: 'THE BOOK OF HOLDING, I:2',

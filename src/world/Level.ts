@@ -44,7 +44,7 @@ const PANEL_ON = new THREE.Color(0xfff6d8);
 const PANEL_OFF = new THREE.Color(0x4a463a);
 
 /**
- * One procedurally generated floor of the backrooms: maze layout, baked-lit
+ * One procedurally generated floor of the Bathrooms: maze layout, baked-lit
  * geometry, light panels, the goal toilet, and helper distance fields.
  */
 export class Level {

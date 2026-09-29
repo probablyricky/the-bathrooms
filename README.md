@@ -1,6 +1,6 @@
 # HOLD IT
 
-A tiny Backrooms-flavoured maze game for Chrome and Firefox. You no-clipped into
+A tiny maze game set in **the Bathrooms** (a Backrooms parody) for Chrome and Firefox. You no-clipped into
 the endless yellow halls and you *really* need to go. Find the toilet before your
 bladder gives out, and don't let the things in the walls catch you.
 
@@ -29,7 +29,7 @@ npm run build    # static build in dist/, host anywhere
 
 ## Lore
 
-The Backrooms are the temple of two gods: **URINOS**, the Golden Flood (piss), and **SKATHOTH**, the
+The Bathrooms are the temple of two gods: **URINOS**, the Golden Flood (piss), and **SKATHOTH**, the
 Brown Below (shit). Every floor is a Trial. The toilet is the Porcelain Throne, the only proper place for
 your tribute; soil yourself on the carpet and the gods take you instead. Smilers are Urinos' Grinning
 Ushers, and Hounds serve Skathoth. Farts are prayers to Skathoth. Each floor hides one page of scripture
