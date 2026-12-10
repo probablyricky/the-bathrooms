@@ -4,6 +4,8 @@ A tiny Backrooms-flavoured maze game for Chrome and Firefox. You no-clipped into
 the endless yellow halls and you *really* need to go. Find the toilet before your
 bladder gives out, and don't let the things in the walls catch you.
 
+![HOLD IT title screen](docs/screenshots/title.png)
+
 - Over-the-shoulder third-person camera
 - PS1-style rendering: low internal resolution, vertex snapping, affine textures,
   dithering and 15-bit colour
