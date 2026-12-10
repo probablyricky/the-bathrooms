@@ -9,6 +9,11 @@ bladder gives out, and don't let the things in the walls catch you.
   dithering and 15-bit colour
 - Procedurally generated mazes, textures, models and audio (no external assets)
 
+![Title screen](docs/screenshots/title.png)
+
+![Gameplay](docs/screenshots/gameplay.png)
+
+
 ## Play
 
 ```bash
