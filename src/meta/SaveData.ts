@@ -1,4 +1,5 @@
 const KEY = 'the-bathrooms-save-v1';
+const LEGACY_KEY = 'hold-it-save-v1';
 
 interface SaveState {
   bestFloor: number;
@@ -31,7 +32,7 @@ function storage(): Storage | null {
 
 /** Run progress that survives between sessions, kept in localStorage. */
 export class SaveData {
-  private state: SaveState = parse(storage()?.getItem(KEY) ?? null);
+  private state: SaveState = parse(storage()?.getItem(KEY) ?? storage()?.getItem(LEGACY_KEY) ?? null);
 
   get bestFloor(): number {
     return this.state.bestFloor;
