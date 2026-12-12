@@ -1,6 +1,6 @@
-# HOLD IT (ToiletGame)
+# The Bathrooms
 
-PS1-style Backrooms maze survival game in the browser. TypeScript + Three.js + Vite, no external assets (everything procedural).
+PS1-style bathroom maze survival game in the browser. TypeScript + Three.js + Vite, no external assets (everything procedural).
 
 ## Commands
 - `npm install` — setup
@@ -9,6 +9,6 @@ PS1-style Backrooms maze survival game in the browser. TypeScript + Three.js + V
 - `npm run build` — production build (runs typecheck first)
 
 ## Conventions
-- Source in `src/` by concern: `core/` game state, `world/` maze gen, `entities/`, `render/` PS1 shaders, `systems/`, `rpg/`, `audio/`, `ui/`, `config/`
+- Source in `src/` by concern: `core/` game state, `world/` maze gen, `entities/`, `render/` PS1 shaders, `systems/`, `rpg/`, `audio/`, `ui/`
 - No external art/audio assets — procedural generation is a design constraint
-- Keep gameplay simple; the user prefers small, self-contained mechanics
+- Keep gameplay simple, legible, and focused on the core maze-survival mechanics

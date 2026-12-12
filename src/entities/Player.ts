@@ -122,7 +122,7 @@ export class Player {
     legL.rotation.z = -0.12 * u;
     legR.rotation.z = 0.12 * u;
 
-    // Arms swing while walking but pull in to "hold it" when desperate.
+    // Arms swing while walking but pull inward when desperate.
     armL.rotation.x = -s * swing * (1 - u) + 0.55 * u;
     armR.rotation.x = s * swing * (1 - u) + 0.55 * u;
     armL.rotation.z = -0.35 * u;

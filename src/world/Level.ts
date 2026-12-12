@@ -6,9 +6,9 @@ import type { TextureLibrary } from '../render/textures';
 import { smoothstep, yawFromDir } from '../utils/math';
 import { Rng } from '../utils/rng';
 import { GeometryBuilder, type LightFn } from './GeometryBuilder';
-import { DIRS, WALL, type Cell, type Grid } from './Grid';
+import { DIRS, type Cell, type Grid } from './Grid';
 import { generateMaze } from './MazeGenerator';
-import { buildHolyBeam, buildIdol, buildPaperRoll } from './props';
+import { buildBeacon, buildPaperRoll } from './props';
 import { TOILET_TYPES, type ToiletDef } from './toiletTypes';
 
 type Rgb = readonly [number, number, number];
@@ -20,19 +20,7 @@ export interface LightSource {
   intensity: number;
 }
 
-type Surface = 'wall' | 'floor' | 'ceiling' | 'tileWall' | 'tileFloor' | 'secretWall';
-
-/** A dead end sealed off by a wall you can walk through. */
-export interface Shrine {
-  /** Corridor cell in front of the fake wall. */
-  entrance: Cell;
-  /** The hidden room: floor for the player, wall for creatures. */
-  room: Cell;
-  /** Direction from entrance to room. */
-  dir: Cell;
-}
-
-const SHRINE_LIGHT: Rgb = [1.2, 0.85, 0.25];
+type Surface = 'wall' | 'floor' | 'ceiling' | 'tileWall' | 'tileFloor';
 
 interface Flicker {
   material: THREE.MeshBasicMaterial;
@@ -61,10 +49,6 @@ export class Level {
   readonly spawnField: Int32Array;
   /** Shortest walkable route from spawn to toilet, in meters. */
   readonly optimalPathLength: number;
-  readonly shrine: Shrine | null;
-  /** Same layout as `grid`, but secret passages stay solid. Creatures use this. */
-  readonly creatureGrid: Grid;
-
   private lightsByCell = new Map<number, LightSource[]>();
   private flickers: Flicker[] = [];
   private rng: Rng;
@@ -76,7 +60,6 @@ export class Level {
     textures: TextureLibrary,
     seed: number,
     readonly toiletType: ToiletDef = TOILET_TYPES.porcelain,
-    withShrine = false,
   ) {
     this.rng = new Rng(seed);
     const rng = this.rng;
@@ -122,18 +105,9 @@ export class Level {
       grid.centerZ(toilet.cy) - toiletOpen.cy * (CELL / 2 - 0.45),
     );
 
-    this.creatureGrid = grid.clone();
-    this.shrine = withShrine ? this.carveShrine() : null;
-    if (this.shrine) {
-      const { room } = this.shrine;
-      this.addLight(room.cx, room.cy, { x: grid.centerX(room.cx), z: grid.centerZ(room.cy), color: SHRINE_LIGHT, intensity: 1.4 });
-      this.creatureGrid.set(room.cx, room.cy, WALL);
-    }
-
     this.placeLights(textures);
     this.buildSurfaces(textures);
     this.placeToilet(toiletOpen);
-    if (this.shrine) this.placeIdol(this.shrine);
     this.placeArrows(textures);
 
     this.brownoutTimer = rng.range(12, 30);
@@ -143,48 +117,13 @@ export class Level {
     return cx === this.toiletCell.cx && cy === this.toiletCell.cy;
   }
 
-  isShrineCell(cx: number, cy: number): boolean {
-    const s = this.shrine;
-    return !!s && cx === s.room.cx && cy === s.room.cy;
-  }
-
-  /** Where the idol's offering spot (e.g. a scripture page) goes. */
-  shrineOfferingPoint(): THREE.Vector3 | null {
-    const s = this.shrine;
-    if (!s) return null;
-    return new THREE.Vector3(this.grid.centerX(s.room.cx) - s.dir.cx * 0.5, 0, this.grid.centerZ(s.room.cy) - s.dir.cy * 0.5);
-  }
-
-  /** Picks a reachable dead end to hide behind a fake wall. */
-  private carveShrine(): Shrine | null {
-    const { grid } = this;
-    const options: Shrine[] = [];
-    for (const room of grid.floorCells()) {
-      const open = grid.openNeighbors(room.cx, room.cy);
-      if (open.length !== 1) continue;
-      if (this.spawnField[grid.idx(room.cx, room.cy)] < 4 || this.isToiletCell(room.cx, room.cy)) continue;
-      const out = open[0];
-      options.push({ entrance: { cx: room.cx + out.cx, cy: room.cy + out.cy }, room, dir: { cx: -out.cx, cy: -out.cy } });
-    }
-    return options.length > 0 ? this.rng.pick(options) : null;
-  }
-
-  /** The wall face between the shrine entrance and room is fake: rendered, but not solid. */
-  private isFakeWallFace(c: Cell, d: Cell): boolean {
-    const s = this.shrine;
-    if (!s) return false;
-    const fromEntrance = c.cx === s.entrance.cx && c.cy === s.entrance.cy && d.cx === s.dir.cx && d.cy === s.dir.cy;
-    const fromRoom = c.cx === s.room.cx && c.cy === s.room.cy && d.cx === -s.dir.cx && d.cy === -s.dir.cy;
-    return fromEntrance || fromRoom;
-  }
-
   /** Cells suitable for spawning creatures: far from the player and not camping the toilet. */
   creatureSpawnCells(count: number, rng: Rng): Cell[] {
     const maxSpawnDist = Math.max(...this.spawnField);
     const minDist = Math.min(8, Math.floor(maxSpawnDist * 0.4));
     const candidates = this.grid.floorCells().filter((c) => {
       const i = this.grid.idx(c.cx, c.cy);
-      return this.spawnField[i] >= minDist && this.toiletField[i] >= 2 && !this.isShrineCell(c.cx, c.cy);
+      return this.spawnField[i] >= minDist && this.toiletField[i] >= 2;
     });
     const picked: Cell[] = [];
     for (let i = 0; i < count && candidates.length > 0; i++) {
@@ -246,7 +185,6 @@ export class Level {
     for (const c of grid.floorCells()) {
       const x = grid.centerX(c.cx);
       const z = grid.centerZ(c.cy);
-      if (this.isShrineCell(c.cx, c.cy)) continue;
       if (this.isToiletCell(c.cx, c.cy)) {
         this.addLight(c.cx, c.cy, { x, z, color: LIGHTING.toiletColor, intensity: 1.3 });
       } else if (!rng.chance(this.def.lightDensity)) {
@@ -337,7 +275,6 @@ export class Level {
       ceiling: new GeometryBuilder(this.lightAt),
       tileWall: new GeometryBuilder(this.lightAt),
       tileFloor: new GeometryBuilder(this.lightAt),
-      secretWall: new GeometryBuilder(this.lightAt),
     };
     const maps: Record<Surface, THREE.Texture> = {
       wall: textures.wallpaper,
@@ -345,7 +282,6 @@ export class Level {
       ceiling: textures.ceiling,
       tileWall: textures.tileWall,
       tileFloor: textures.tileFloor,
-      secretWall: textures.wallpaper,
     };
 
     const up = new THREE.Vector3(0, 1, 0);
@@ -357,7 +293,7 @@ export class Level {
     for (const c of grid.floorCells()) {
       const x0 = c.cx * CELL;
       const z0 = c.cy * CELL;
-      const tiled = this.isToiletCell(c.cx, c.cy) || (this.shrine !== null && c.cx === this.shrine.room.cx && c.cy === this.shrine.room.cy);
+      const tiled = this.isToiletCell(c.cx, c.cy);
       const tileScale = tiled ? 1 : 1.5;
 
       builders[tiled ? 'tileFloor' : 'floor'].addQuad(new THREE.Vector3(x0, 0, z0), edgeX, edgeZ, up, 2, 2, (p) => [
@@ -367,12 +303,11 @@ export class Level {
       builders.ceiling.addQuad(new THREE.Vector3(x0, WALL_HEIGHT, z0), edgeX, edgeZ, down, 2, 2, (p) => [p.x / 1.2, p.z / 1.2]);
 
       for (const d of DIRS) {
-        const fake = this.isFakeWallFace(c, d);
-        if (!fake && !grid.isWall(c.cx + d.cx, c.cy + d.cy)) continue;
+        if (!grid.isWall(c.cx + d.cx, c.cy + d.cy)) continue;
         const origin = new THREE.Vector3(d.cx > 0 ? x0 + CELL : x0, 0, d.cy > 0 ? z0 + CELL : z0);
         const normal = new THREE.Vector3(-d.cx, 0, -d.cy);
         const alongZ = d.cx !== 0;
-        const surface: Surface = fake ? 'secretWall' : tiled ? 'tileWall' : 'wall';
+        const surface: Surface = tiled ? 'tileWall' : 'wall';
         builders[surface].addQuad(origin, alongZ ? edgeZ : edgeX, edgeY, normal, 2, 2, (p) =>
           tiled ? [(alongZ ? p.z : p.x) / 1, p.y / 1] : [(alongZ ? p.z : p.x) / 1.5, p.y / WALL_HEIGHT],
         );
@@ -382,15 +317,14 @@ export class Level {
     for (const key of Object.keys(builders) as Surface[]) {
       const b = builders[key];
       if (b.isEmpty) continue;
-      const tint = key === 'secretWall' ? 0xffe088 : 0xffffff;
-      const material = psxBasic({ map: maps[key], vertexColors: true, color: tint }, { worldLight: true });
+      const material = psxBasic({ map: maps[key], vertexColors: true }, { worldLight: true });
       this.group.add(new THREE.Mesh(b.build(), material));
     }
   }
 
   private placeToilet(open: Cell): void {
     const toilet = this.toiletType.build();
-    toilet.add(buildHolyBeam(this.toiletType.beamColor));
+    toilet.add(buildBeacon(this.toiletType.beamColor));
     toilet.position.copy(this.toiletPosition);
     toilet.rotation.y = yawFromDir(open.cx, open.cy);
     this.group.add(toilet);
@@ -407,14 +341,6 @@ export class Level {
       roll.rotation.y = Math.atan2(-open.cy, open.cx);
       this.group.add(roll);
     }
-  }
-
-  private placeIdol(s: Shrine): void {
-    const idol = buildIdol();
-    idol.position.set(this.grid.centerX(s.room.cx) + s.dir.cx * 0.7, 0, this.grid.centerZ(s.room.cy) + s.dir.cy * 0.7);
-    idol.rotation.y = yawFromDir(-s.dir.cx, -s.dir.cy);
-    idol.add(buildHolyBeam(0xffd040));
-    this.group.add(idol);
   }
 
   /** Spray-painted "WC" arrows at some junctions, pointing along the shortest route. */
