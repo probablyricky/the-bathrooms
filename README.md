@@ -1,18 +1,18 @@
-# HOLD IT
+# The Bathrooms
 
-A tiny Backrooms-flavoured maze game for Chrome and Firefox. You no-clipped into
-the endless yellow halls and you *really* need to go. Find the toilet before your
-bladder gives out, and don't let the things in the walls catch you.
+A PS1-style browser maze game about the oldest survival horror problem of all: you really need a bathroom.
+
+Explore procedurally generated yellow halls, follow the WC arrows, manage your bladder and shart risk, grab supplies, and reach a working toilet before the pressure wins.
 
 - Over-the-shoulder third-person camera
-- PS1-style rendering: low internal resolution, vertex snapping, affine textures,
-  dithering and 15-bit colour
-- Procedurally generated mazes, textures, models and audio (no external assets)
+- Retro PS1 rendering: low internal resolution, vertex snapping, affine textures, dithering, and 15-bit color
+- Procedurally generated mazes, textures, models, and audio — no external assets
+- Bladder pressure, sprint stamina, fart-boost risk, pickups, XP, perks, and escalating floors
+- Runs as a static web build
 
 ![Title screen](docs/screenshots/title.png)
 
 ![Gameplay](docs/screenshots/gameplay.png)
-
 
 ## Play
 
@@ -24,61 +24,46 @@ npm run build    # static build in dist/, host anywhere
 
 | Input | Action |
 | --- | --- |
-| WASD / arrow up/down | move (A/D strafe) |
-| Mouse (click to lock) / arrow left/right | look / turn |
-| Shift | sprint (fills the bladder faster) |
-| F | fart boost: short burst of speed, but builds gut pressure. Chain them and you shit yourself. Farts are loud. |
-| 1 / 2 / 3 | use Energy Drink / Antacid / Almond Water (Adult Diapers work automatically) |
-| P / Esc | pause |
+| WASD / arrow up/down | Move (A/D strafe) |
+| Mouse (click to lock) / arrow left/right | Look / turn |
+| Shift | Sprint; fills the bladder faster |
+| F | Fart boost: a loud burst of speed that builds shart risk |
+| 1 / 2 / 3 | Use Energy Drink / Antacid / Water Bottle |
+| P / Esc | Pause |
 
-## Lore
+Adult Diapers are passive and automatically save you from one full accident.
 
-The Backrooms are the temple of two gods: **URINOS**, the Golden Flood (piss), and **SKATHOTH**, the
-Brown Below (shit). Every floor is a Trial. The toilet is the Porcelain Throne, the only proper place for
-your tribute; soil yourself on the carpet and the gods take you instead. Smilers are Urinos' Grinning
-Ushers, and Hounds serve Skathoth. Farts are prayers to Skathoth. Each floor hides one page of scripture
-(+25 XP). All text is in `src/lore/lore.ts`.
+## Game systems
 
-## RPG layer
+- **Bladder:** constantly fills and fills faster while sprinting. At 100%, the run is over unless a diaper saves you.
+- **Shart risk:** fart boosts are fast and loud. Chain too many and the run ends badly.
+- **Creatures:** Smilers track by sight; Hounds track sound. Sprinting and farting make you easier to find.
+- **Items:** energy drinks restore sprinting, antacid reduces shart risk, water reduces bladder pressure, and diapers catch one accident.
+- **Progression:** clearing floors earns XP. Level-ups offer perks such as Iron Bladder, Marathoner, Steel Gut, Sneaky Shoes, Quick Feet, and Scavenger.
+- **Bathrooms:** later floors can end at different fixtures, including porcelain toilets, squat toilets, urinal troughs, porta-potties, and the deeply questionable janitor's bucket.
 
-- **XP** is earned on each clear: a floor bonus, bladder left to spare, and a bonus for never being spotted.
-- **Level-ups** offer a choice of three perks (Iron Bladder, Marathoner, Steel Gut, Silent But Deadly,
-  Sneaky Shoes, Quick Feet, Scavenger). XP, level, and perks last the whole run.
-- **Items** lie around each floor, mostly in dead ends. Your inventory carries between floors; on a
-  retry it's restored to what you had when you started that floor.
-
-## Layout
+## Project layout
 
 ```
 src/
-  config.ts            tunables + LEVELS table (getLevelDef escalates past the list)
-  core/                Game state machine, Input, OverShoulderCamera
-  world/               Grid, MazeGenerator, Level (geometry, lights, toilet), Pickups, props
-  entities/            Player, Creature AI, creatureTypes registry, low-poly models
-  render/              PS1Renderer post pass, psxMaterial shader patch, textures
-  systems/Bladder.ts   the timer
-  systems/Gut.ts       fart boost + gut pressure
-  rpg/                 Progression (XP/levels), perks registry, items registry, Inventory, Stats
-  audio/AudioSystem.ts procedural WebAudio
-  ui/HUD.ts            HUD + overlays
+  config.ts            tunables + LEVELS table
+  core/                game state machine, input, camera
+  world/               maze generation, geometry, pickups, bathroom fixtures
+  entities/            player, creature AI, creature models
+  render/              PS1 post-processing and procedural textures
+  systems/             bladder and gut pressure mechanics
+  rpg/                 XP, perks, inventory, items
+  audio/               procedural WebAudio synthesis
+  ui/                  HUD and overlays
 ```
 
-## Extending
+## Support
 
-- **New level**: add an entry to `LEVELS` in `src/config.ts` (size, rooms, loops,
-  light density, bladder slack, creature spawns).
-- **New creature**: add a `CreatureDef` to `CREATURE_TYPES` in
-  `src/entities/creatureTypes.ts` with its stats and a model builder, then reference
-  its id from a level's `creatures` list.
-- **New perk**: add a `PerkDef` to `PERKS` in `src/rpg/perks.ts`; it modifies `PlayerStats`.
-- **New item**: add an entry to `ITEMS` in `src/rpg/items.ts` (effect, hotkey, spawn weight, model).
-- **New texture / look**: add a generator in `src/render/textures.ts`; PS1 feel is
-  controlled by `RENDER` in `src/config.ts`.
+If you enjoy the game, you can optionally [tip probablyricky on Ko-fi](https://ko-fi.com/probablyricky).
 
-## Collectibles & secrets
+## Verification
 
-Progress below is saved in the browser (localStorage) and survives between runs.
-
-- **Toilet Codex** — each floor's goal is one of several thrones (Porcelain, Golden Throne of Urinos, squat pit, urinal trough, porta-potty, janitor's bucket...). Using one for the first time adds it to the Codex. Press **C** on the title screen to view it. Add new ones in `src/world/toiletTypes.ts`.
-- **Golden Door shrines** — some floors hide a dead end behind a wall you can walk straight through (look for wallpaper that glows a little more golden). Inside: a scripture page, sanctuary from creatures, and a bargain with the idol of Urinos (`src/rpg/shrine.ts`). Chance per floor is `SECRETS.shrineChance` in `src/config.ts`.
-- **The Final Verse** — read all 10 scripture pages in one run and the next toilet leads to a hidden floor, *The Twin Thrones* (`SECRET_FLOOR`), with the true ending.
+```bash
+npm run typecheck
+npm run build
+```

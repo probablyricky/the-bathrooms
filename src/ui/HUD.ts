@@ -44,8 +44,8 @@ export class HUD {
   private xpLevel: HTMLElement;
   private xpFill: HTMLElement;
   private inventory: HTMLElement;
-  private scripture: HTMLElement;
-  private scriptureTimer = 0;
+  private notice: HTMLElement;
+  private noticeTimer = 0;
   private timer: HTMLElement;
   private toast: HTMLElement;
   private toastTimer = 0;
@@ -65,7 +65,7 @@ export class HUD {
         <span class="hud-timer"></span>
       </div>
       <div class="hud-inventory"></div>
-      <div class="hud-scripture"><div class="scripture-title"></div><div class="scripture-text"></div></div>
+      <div class="hud-notice"><div class="notice-title"></div><div class="notice-text"></div></div>
       <div class="hud-meters">
         <div class="meter-label">BLADDER <span class="bladder-pct"></span></div>
         <div class="meter bladder"><div class="fill"></div></div>
@@ -84,7 +84,7 @@ export class HUD {
     this.xpLevel = q(this.hud, '.xp-level');
     this.xpFill = q(this.hud, '.xp .fill');
     this.inventory = q(this.hud, '.hud-inventory');
-    this.scripture = q(this.hud, '.hud-scripture');
+    this.notice = q(this.hud, '.hud-notice');
     this.timer = q(this.hud, '.hud-timer');
     this.toast = q(this.hud, '.hud-toast');
 
@@ -154,16 +154,16 @@ export class HUD {
     this.overlayBody.appendChild(row);
   }
 
-  showScripture(title: string, text: string, seconds = 9): void {
-    q(this.scripture, '.scripture-title').textContent = title;
-    q(this.scripture, '.scripture-text').textContent = text;
-    this.scripture.classList.add('visible');
-    this.scriptureTimer = seconds;
+  showNotice(title: string, text: string, seconds = 9): void {
+    q(this.notice, '.notice-title').textContent = title;
+    q(this.notice, '.notice-text').textContent = text;
+    this.notice.classList.add('visible');
+    this.noticeTimer = seconds;
   }
 
-  hideScripture(): void {
-    this.scriptureTimer = 0;
-    this.scripture.classList.remove('visible');
+  hideNotice(): void {
+    this.noticeTimer = 0;
+    this.notice.classList.remove('visible');
   }
 
   showToast(text: string, seconds = 3): void {
@@ -173,9 +173,9 @@ export class HUD {
   }
 
   update(dt: number, f: HudFrame): void {
-    if (this.scriptureTimer > 0) {
-      this.scriptureTimer -= dt;
-      if (this.scriptureTimer <= 0) this.scripture.classList.remove('visible');
+    if (this.noticeTimer > 0) {
+      this.noticeTimer -= dt;
+      if (this.noticeTimer <= 0) this.notice.classList.remove('visible');
     }
     const pct = Math.round(f.bladder * 100);
     this.bladderFill.style.width = `${pct}%`;

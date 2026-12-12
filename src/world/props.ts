@@ -48,8 +48,8 @@ export function buildToilet(colors: ToiletColors = WHITE_TOILET): THREE.Group {
   return g;
 }
 
-/** A faint beam of "holy" light so a goal reads from a distance. */
-export function buildHolyBeam(color: number): THREE.Mesh {
+/** A faint beam of light so a goal reads from a distance. */
+export function buildBeacon(color: number): THREE.Mesh {
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(0.5, 0.9, 3, 8, 1, true),
     new THREE.MeshBasicMaterial({
@@ -118,19 +118,6 @@ export function buildBucket(): THREE.Group {
   const mop = part(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 5), psxLambert({ color: 0x8a6a40 }), 0.1, 0.9, 0.1);
   mop.rotation.z = 0.25;
   g.add(mop);
-  return g;
-}
-
-/** Golden idol of Urinos on a pedestal. Faces -Z. */
-export function buildIdol(): THREE.Group {
-  const g = new THREE.Group();
-  const gold = psxLambert({ color: 0xe8b830 });
-  g.add(part(new THREE.BoxGeometry(0.8, 0.8, 0.8), psxLambert({ color: 0xd8d0b0 }), 0, 0.4, 0));
-  g.add(part(new THREE.BoxGeometry(0.56, 0.6, 0.44), gold, 0, 1.1, 0));
-  g.add(part(new THREE.BoxGeometry(0.3, 0.3, 0.3), gold, 0, 1.56, 0));
-  for (const x of [-0.1, 0, 0.1]) g.add(part(new THREE.BoxGeometry(0.06, 0.12, 0.06), gold, x, 1.77, 0));
-  for (const x of [-0.07, 0.07]) g.add(part(new THREE.BoxGeometry(0.05, 0.05, 0.02), psxBasic({ color: 0xfff080 }), x, 1.6, -0.16));
-  g.add(part(new THREE.BoxGeometry(0.24, 0.12, 0.2), gold, 0, 0.86, -0.3));
   return g;
 }
 

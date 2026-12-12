@@ -228,7 +228,7 @@ body {
   text-align: right;
 }
 
-.hud-scripture {
+.hud-notice {
   position: absolute;
   left: 50%;
   bottom: 110px;
@@ -245,28 +245,14 @@ body {
   transition: opacity 0.4s steps(4);
 }
 
-.hud-scripture.visible {
+.hud-notice.visible {
   opacity: 1;
 }
 
-.scripture-title {
+.notice-title {
   color: #ffc040;
   margin-bottom: 6px;
   letter-spacing: 2px;
-}
-
-.lore {
-  font-style: italic;
-}
-
-.lore b.piss,
-.lore.piss {
-  color: #ffe030;
-}
-
-.lore b.shit,
-.lore.shit {
-  color: #c07a30;
 }
 
 .hud-toast {
@@ -319,7 +305,8 @@ body {
 }
 
 .overlay.title h1 {
-  font-size: 84px;
+  font-size: clamp(42px, 7vw, 68px);
+  letter-spacing: 4px;
   transform: skew(-4deg);
 }
 
@@ -371,36 +358,8 @@ body {
   overflow-y: auto;
 }
 
-.codex-line {
+.best-line {
   font-size: 12px;
   letter-spacing: 1px;
   color: #d8c890;
-}
-
-.codex-new {
-  color: #ffd84a;
-  border: 2px dashed #b8a44a;
-  padding: 6px 10px;
-}
-
-.codex {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  text-align: left;
-}
-
-.codex td {
-  padding: 4px 8px;
-  border-bottom: 1px solid rgba(184, 164, 74, 0.4);
-  vertical-align: top;
-}
-
-.codex td:first-child {
-  white-space: nowrap;
-  color: #ffd84a;
-}
-
-.codex tr.locked td {
-  color: #7a7258;
 }
